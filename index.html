@@ -100,7 +100,7 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 <body>
 <div class="wrap">
 <header class="top">
-<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる</span></div>
+<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/07-4</span></div>
 <div class="bar">
 <button class="play" id="play" aria-label="再生・停止">▶</button>
 <div class="bpm"><label for="bpm">BPM</label><input id="bpm" type="range" min="60" max="150" value="90"><b id="bpmv">90</b></div>
@@ -113,6 +113,7 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 <div class="guide"><b>① 音を集める</b>長押し＝その間だけ録音／押す＝鳴る</div>
 <div class="first">はじめての人は、そのまま下の「この音で曲を作る」へ。付属の音が入っています</div>
 <div class="row chips banks" id="banks"></div>
+<button id="micok" class="wide red" style="background:transparent;margin-top:8px">🎤 マイクを使えるようにする（最初に1回）</button>
 <div class="pads" id="cpads"></div>
 <p class="small" id="micnote">パッドを<b>長押ししている間だけ録音</b>。指を離すとそのパッドに入ります。短く押すと鳴ります。</p>
 <div class="box">
@@ -323,11 +324,14 @@ function paintFx() { const el = $('fxbox'); if (!el) return; const pd = padsD[se
 $('fxbox').onclick = (e) => { const b = e.target.closest('button[data-k]'); if (!b) return; init(); const pd = padsD[sel]; if (!pd || pd.kind !== 'buf') return; const fx = pd.fx || (pd.fx = FX0()), k = b.dataset.k; fx[k] = +b.dataset.v; if (k === 'sp') fx.fit = 0; pd._k = null; paintFx(); drawWave(); playPad(ctx.currentTime, sel); };
 $('pads').addEventListener('pointerdown', (e) => { const b = e.target.closest('.pad'); if (b) { e.preventDefault(); hitPad(+b.dataset.p); } });
 $('pads').addEventListener('keydown', (e) => { const b = e.target.closest('.pad'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hitPad(+b.dataset.p); } });
-$('cpads').addEventListener('pointerdown', (e) => { const b = e.target.closest('.pad'); if (!b) return; e.preventDefault(); init(); const p = +b.dataset.p; holdP = p; holdRec = false; sel = p; paintPads();
-  const el = padEl('cpads', p); if (el) el.classList.add('hold');
-  clearTimeout(holdT); holdT = setTimeout(async () => { if (holdP !== p) return; holdRec = true; const ok = await startRec(p); if (ok && holdP !== p) stopRec(); }, 350); });
-document.addEventListener('pointerup', () => { if (holdP < 0) return; const p = holdP; holdP = -1; clearTimeout(holdT); if (holdRec) { holdRec = false; stopRec(); } else pickPad(p); });
-document.addEventListener('pointercancel', () => { if (holdP < 0) return; holdP = -1; clearTimeout(holdT); if (holdRec) { holdRec = false; stopRec(); } });
+$('cpads').addEventListener('pointerdown', (e) => { const b = e.target.closest('.pad'); if (!b) return; e.preventDefault(); init(); if (ctx.state !== 'running') ctx.resume();
+  const p = +b.dataset.p; holdP = p; holdRec = false; sel = p; paintPads(); const el = padEl('cpads', p); if (el) el.classList.add('hold');
+  const ready = micReady(); if (ready) beginCap(p);
+  clearTimeout(holdT); holdT = setTimeout(() => { if (holdP !== p) return;
+    if (!ready) { holdP = -1; askMic(true); return; }
+    holdRec = true; $('mic').textContent = '■ 止める（録音中）'; $('mic').classList.add('on'); $('micnote').textContent = pn(p) + 'に録音中…（指を離すと止まります）'; const el2 = padEl('cpads', p); if (el2) el2.classList.add('recing'); }, 350); });
+document.addEventListener('pointerup', () => { if (holdP < 0) return; const p = holdP; holdP = -1; clearTimeout(holdT); if (holdRec) { holdRec = false; stopRec(); } else { dropCap(); pickPad(p); } });
+document.addEventListener('pointercancel', () => { if (holdP < 0) return; holdP = -1; clearTimeout(holdT); if (holdRec) { holdRec = false; stopRec(); } else dropCap(); });
 $('cpads').addEventListener('contextmenu', (e) => e.preventDefault());
 $('cpads').addEventListener('keydown', (e) => { const b = e.target.closest('.pad'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pickPad(+b.dataset.p); } });
 function paintKit() { $('kit').innerHTML = KIT.map(([k, v, n], i) => `<button data-i="${i}">${n}</button>`).join(''); $('kit').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; init(); const [k, v, n] = KIT[+b.dataset.i]; padsD[sel] = { kind: 'drum', k, v, name: n }; pickPad(sel); }; }
@@ -335,29 +339,34 @@ $('emptyPad').onclick = () => { padsD[sel] = { kind: 'empty' }; paintPads(); };
 $('wholePad').onclick = () => { init(); if (!src) return; padsD[sel] = { kind: 'buf', src, off: 0, len: src.buf.duration, name: src.name.slice(0, 8), fx: FX0() }; pickPad(sel); };
 $('goMake').onclick = () => showTab('2');
 let micSt = null, micStream = null, holdT = null, holdP = -1, holdRec = false;
-async function startRec(p) {
-  init(); sel = p;
-  try {
-    if (!micStream || micStream.getTracks().every((t) => t.readyState === 'ended')) micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    if (ctx.state !== 'running') await ctx.resume();
-    const srcN = ctx.createMediaStreamSource(micStream), proc = ctx.createScriptProcessor(2048, 1, 1), chunks = [], mute = ctx.createGain(); mute.gain.value = 0;
-    proc.onaudioprocess = (e) => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
-    srcN.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
-    micSt = { proc, srcN, chunks, p }; $('mic').textContent = '■ 止める（録音中）'; $('mic').classList.add('on'); $('micnote').textContent = pn(p) + 'に録音中…（指を離すと止まります）';
-    paintPads(); const el = padEl('cpads', p); if (el) el.classList.add('recing');
-    return true;
-  } catch (err) { $('micnote').textContent = 'マイクが使えませんでした。iPhoneのSafariで開き、マイクを「許可」してください'; return false; }
+const micReady = () => !!(micStream && micStream.getTracks().some((t) => t.readyState === 'live'));
+async function askMic(fromHold) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('micnote').textContent = 'このブラウザではマイクが使えません。iPhoneのSafariで https://strangeworks-debug.github.io/the-pieces/ を開いてください'; return false; }
+  $('micnote').textContent = 'マイクの許可を確認しています…「許可」を押してください';
+  try { micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); if (ctx && ctx.state !== 'running') await ctx.resume(); paintMicBtn();
+    $('micnote').textContent = fromHold ? 'マイクが使えるようになりました。もう一度パッドを長押しすると録音されます' : 'マイクが使えるようになりました。パッドを長押しすると録音されます'; return true;
+  } catch (err) { $('micnote').textContent = 'マイクが使えませんでした（' + err.name + '）。iPhoneの「設定 → Safari → マイク」を「許可」にして、ページを開き直してください'; return false; }
 }
+function beginCap(p) {
+  if (ctx.state !== 'running') ctx.resume();
+  const srcN = ctx.createMediaStreamSource(micStream), proc = ctx.createScriptProcessor(2048, 1, 1), chunks = [], mute = ctx.createGain(); mute.gain.value = 0;
+  proc.onaudioprocess = (e) => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  srcN.connect(proc); proc.connect(mute); mute.connect(ctx.destination); micSt = { proc, srcN, mute, chunks, p };
+}
+function dropCap() { if (!micSt) return; micSt.proc.disconnect(); micSt.srcN.disconnect(); micSt.mute.disconnect(); micSt = null; }
+async function startRec(p) { init(); sel = p; if (!micReady() && !(await askMic(false))) return false; beginCap(p); $('mic').textContent = '■ 止める（録音中）'; $('mic').classList.add('on'); $('micnote').textContent = pn(p) + 'に録音中…'; paintPads(); const el = padEl('cpads', p); if (el) el.classList.add('recing'); return true; }
+function paintMicBtn() { const b = $('micok'); if (b) b.style.display = micReady() ? 'none' : ''; }
 function stopRec() {
-  if (!micSt) return; const { proc, srcN, chunks, p } = micSt; micSt = null; proc.disconnect(); srcN.disconnect();
+  if (!micSt) return; const { proc, srcN, mute, chunks, p } = micSt; micSt = null; proc.disconnect(); srcN.disconnect(); mute.disconnect();
   $('mic').textContent = '● 録音する'; $('mic').classList.remove('on');
   const n = chunks.reduce((a, c) => a + c.length, 0); if (n < ctx.sampleRate * 0.15) { $('micnote').textContent = '短すぎました。もう少し長く押してください'; paintPads(); return; }
   const b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); let o = 0; chunks.forEach((c) => { d.set(c, o); o += c.length; });
-  let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(d[i])); if (pk > 0.01) for (let i = 0; i < n; i++) d[i] *= 0.9 / pk;
+  let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(d[i])); if (pk < 0.0005) { $('micnote').textContent = '音が入っていませんでした（マイクが無音）。ほかのアプリがマイクを使っていないか確かめて、もう一度どうぞ'; paintPads(); return; } if (pk > 0.01) for (let i = 0; i < n; i++) d[i] *= 0.9 / pk;
   const fade = Math.min(n, Math.floor(ctx.sampleRate * 0.01)); for (let i = 0; i < fade; i++) { d[i] *= i / fade; d[n - 1 - i] *= i / fade; }
   const name = '録音' + pn(p); setSource(b, name); padsD[p] = { kind: 'buf', src, off: 0, len: b.duration, name, fx: FX0() }; sel = p;
   $('micnote').textContent = pn(p) + 'に入れました（' + b.duration.toFixed(1) + '秒）。押すと鳴ります。下で雑音・反転・速さを直せます'; paintPads(); drawWave();
 }
+$('micok').onclick = () => { init(); askMic(false); };
 $('mic').onclick = async () => { if (micSt) stopRec(); else await startRec(sel); };
 let trk = 0;
 const lab = (k, v) => v && k === 'slice' ? pn(v - 1) : v && k === 'bass' ? ['', 'ド', 'ミ', 'ソ', 'ラ'][v] : '';
