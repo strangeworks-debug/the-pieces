@@ -94,13 +94,21 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 .tabs{max-width:620px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:0 8px 8px}
 .tabs button{border:none;background:transparent;color:var(--mut);font-size:12px;padding:0}
 .tabs button.cur{color:var(--amb);background:#2B2418}
+.pad{position:relative;overflow:hidden}.pad b,.pad span{position:relative;z-index:1;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.pad canvas.pw{position:absolute;left:4px;right:4px;top:18px;bottom:16px;width:calc(100% - 8px);height:calc(100% - 34px);pointer-events:none}
+.pad.hit canvas.pw{opacity:.35}
+.stage{background:var(--pan);border-radius:16px;padding:10px 10px 8px;margin-top:10px}
+.stage .hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.stage .hd b{font-size:15px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stage .hd span{flex:none}.stage .hd span{font-size:11px;color:var(--mut)}
+.stage .fig{height:120px;margin:8px 0 6px;touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer}
+.stage .row button{min-height:38px;border-radius:19px;font-size:12px;flex:1}
 @media(prefers-reduced-motion:reduce){.pad{transition:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header class="top">
-<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/07-4</span></div>
+<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/08-1</span></div>
 <div class="bar">
 <button class="play" id="play" aria-label="再生・停止">▶</button>
 <div class="bpm"><label for="bpm">BPM</label><input id="bpm" type="range" min="60" max="150" value="90"><b id="bpmv">90</b></div>
@@ -114,11 +122,14 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 <div class="first">はじめての人は、そのまま下の「この音で曲を作る」へ。付属の音が入っています</div>
 <div class="row chips banks" id="banks"></div>
 <button id="micok" class="wide red" style="background:transparent;margin-top:8px">🎤 マイクを使えるようにする（最初に1回）</button>
+<div class="stage" id="stage">
+<div class="hd"><b id="selttl">A1 の音</b><span id="stagehint">両はしを動かして切る</span></div>
+<div class="fig" id="wfig"><canvas id="wave"></canvas></div>
+<div class="row"><button id="wplay">▶ 鳴らす</button><button id="wreset">範囲を元に戻す</button></div>
+</div>
 <div class="pads" id="cpads"></div>
 <p class="small" id="micnote">パッドを<b>長押ししている間だけ録音</b>。指を離すとそのパッドに入ります。短く押すと鳴ります。</p>
 <div class="box">
-<p class="lbl" id="selttl" style="margin-top:0;color:var(--ink);font-size:15px">A1 の音</p>
-<div class="fig"><canvas id="wave"></canvas></div>
 <p id="fname" class="small" style="margin-top:0"></p>
 <div id="fxbox"></div>
 <p class="lbl">この音を切って、となりのパッドに並べる</p>
@@ -187,7 +198,8 @@ const N = 16;
 let ctx, master, lp, crush, crackleSrc, crackleGain;
 let src = null, sel = 0, rev = false, rate = 1, bank = 0;
 const NP = 64, pn = (i) => 'ABCD'[i >> 4] + ((i & 15) + 1);
-const FX0 = () => ({ dn: 0, trim: 0, rev: 0, sp: 1, fit: 0, vol: 1 });
+const FX0 = () => ({ dn: 0, trim: 0, rev: 0, sp: 1, fit: 0, vol: 1, a: 0, z: 1 });
+const rng = (fx) => { const a = fx.a || 0, z = fx.z == null ? 1 : fx.z; return (fx.rev ^ rev) ? [1 - z, 1 - a] : [a, z]; };
 const KIT = [['kick', 1, 'キック'], ['snare', 1, 'スネア'], ['hat', 1, 'ハット'], ['open', 1, 'オープン'], ['clap', 1, 'クラップ'], ['bass', 1, 'ベース ド'], ['bass', 2, 'ベース ミ'], ['bass', 3, 'ベース ソ'], ['bass', 4, 'ベース ラ']];
 const padsD = Array.from({ length: NP }, (_, i) => i < 8 ? { kind: 'buf', name: 'かけら' + (i + 1), wait: true } : i < 16 ? { kind: 'drum', k: KIT[i - 8][0], v: KIT[i - 8][1], name: KIT[i - 8][2] } : { kind: 'empty' });
 let bpm = 90, swing = 0, playing = false, recording = false, step = 0, nextT = 0, timer = null, uiStep = -1;
@@ -230,15 +242,15 @@ function setSource(b, name) {
   src = { buf: b, rbuf, name }; $('fname').textContent = '読み込んだ音：' + name; drawWave();
 }
 function chopTo(n, quiet) {
-  const cp = padsD[sel], base = cp && cp.kind === 'buf' && !cp.wait ? cp : src ? { src, off: 0, len: src.buf.duration, name: src.name } : null; if (!base) return;
+  const cp = padsD[sel], base = cp && cp.kind === 'buf' && !cp.wait ? (() => { const [ra, rz] = rng(cp.fx || FX0()); return { src: cp.src, off: cp.off + cp.len * ra, len: cp.len * (rz - ra), name: cp.name }; })() : src ? { src, off: 0, len: src.buf.duration, name: src.name } : null; if (!base) return;
   const s0 = quiet ? 0 : sel, m = Math.min(n, NP - s0), len = base.len / n, nm = (base.name || '').replace(/ \d+$/, '').slice(0, 6);
   for (let i = 0; i < m; i++) padsD[s0 + i] = { kind: 'buf', src: base.src, off: base.off + i * len, len, name: nm + ' ' + (i + 1), fx: FX0() };
   if (!quiet) $('fname').textContent = pn(sel) + 'の音を' + n + 'つに切って、' + pn(s0) + '〜' + pn(s0 + m - 1) + 'に並べました';
   paintPads(); drawWave(); }
 function procSeg(pd) {
-  const fx = pd.fx || (pd.fx = FX0()), key = [fx.dn, fx.trim, fx.rev ^ rev].join();
+  const fx = pd.fx || (pd.fx = FX0()), key = [fx.dn, fx.trim, fx.rev ^ rev, fx.a || 0, fx.z == null ? 1 : fx.z].join();
   if (pd._k === key && pd._b) return pd._b;
-  const b = pd.src.buf, sr = b.sampleRate, o = Math.floor(pd.off * sr), n = Math.max(1, Math.min(b.length - o, Math.floor(pd.len * sr)));
+  const b = pd.src.buf, sr = b.sampleRate, [ra, rz] = rng(fx), o = Math.floor((pd.off + pd.len * ra) * sr), n = Math.max(1, Math.min(b.length - o, Math.floor(pd.len * (rz - ra) * sr)));
   let x = new Float32Array(n); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[o + i] / b.numberOfChannels; }
   if (fx.dn) {
     const rc = 1 / (2 * Math.PI * 90), a = rc / (rc + 1 / sr); let py = 0, px = 0; for (let i = 0; i < n; i++) { const y = a * (py + x[i] - px); px = x[i]; py = y; x[i] = y; }
@@ -306,14 +318,14 @@ function hitPad(p) {
 }
 const padEl = (id, p) => $(id).children[p - bank * 16];
 function flash(id, p) { const el = padEl(id, p); if (!el) return; el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 120); }
-function pickPad(p) { init(); sel = p; playPad(ctx.currentTime, p); paintPads(); flash('cpads', p); drawWave(); }
+function pickPad(p) { init(); sel = p; playPad(ctx.currentTime, p); paintPads(); flash('cpads', p); drawWave(); playhead(); }
 // ---------- UI ----------
 $('beats').innerHTML = Array(N).fill('<i></i>').join('');
 function paintNow() { [...$('beats').children].forEach((e, i) => e.classList.toggle('now', i === uiStep)); document.querySelectorAll('.st,.mcells i').forEach((e) => e.classList.toggle('now', +e.dataset.s === uiStep)); }
-function padHTML(i) { const pd = padsD[i], e = !pd || pd.kind === 'empty'; return `<button class="pad ${e ? 'e' : pd.kind === 'drum' ? 'd' : 's'}${i === sel ? ' sel' : ''}" data-p="${i}" aria-label="パッド${pn(i)}"><b>${pn(i)}</b><span>${e ? '長押しで録音' : pd.name}</span></button>`; }
+function padHTML(i) { const pd = padsD[i], e = !pd || pd.kind === 'empty'; return `<button class="pad ${e ? 'e' : pd.kind === 'drum' ? 'd' : 's'}${i === sel ? ' sel' : ''}" data-p="${i}" aria-label="パッド${pn(i)}">${e ? '' : '<canvas class="pw"></canvas>'}<b>${pn(i)}</b><span>${e ? '長押しで録音' : pd.name}</span></button>`; }
 function paintPads() { const h = Array.from({ length: 16 }, (_, i) => padHTML(bank * 16 + i)).join(''); $('pads').innerHTML = h; $('cpads').innerHTML = h;
   const bh = [0, 1, 2, 3].map((k) => { const c = padsD.slice(k * 16, k * 16 + 16).filter((d) => d && d.kind !== 'empty').length; return `<button class="${k === bank ? 'on' : ''}" data-b="${k}">${'ABCD'[k]}ページ${c ? '<small style="opacity:.7">（' + c + '）</small>' : ''}</button>`; }).join('');
-  $('banks').innerHTML = bh; $('banks2').innerHTML = bh; if ($('selttl')) $('selttl').textContent = pn(sel) + ' の音'; paintFx(); }
+  $('banks').innerHTML = bh; $('banks2').innerHTML = bh; drawPadWaves(); paintFx(); }
 const bankClick = (e) => { const b = e.target.closest('button'); if (!b) return; bank = +b.dataset.b; sel = bank * 16 + (sel & 15); paintPads(); drawWave(); };
 $('banks').onclick = bankClick; $('banks2').onclick = bankClick;
 const FXROWS = [['dn', '雑音', [[0, 'そのまま'], [1, '消す']]], ['trim', '前後の無音', [[0, 'そのまま'], [1, '切る']]], ['rev', '向き', [[0, 'そのまま'], [1, '反転']]], ['sp', 'スピード', [[0.5, '0.5'], [0.75, '0.75'], [1, '1倍'], [1.25, '1.25'], [1.5, '1.5'], [2, '2倍']]], ['fit', 'テンポに合わせる', [[0, 'しない'], [1, '1拍'], [2, '2拍'], [4, '1小節'], [8, '2小節']]], ['vol', '音量', [[0.5, '小'], [0.75, '中'], [1, '標準'], [1.5, '大']]]];
@@ -460,15 +472,52 @@ $('liverec').onclick = () => { liveRec = !liveRec; if (liveRec) { liveLog = []; 
 $('fix').onclick = () => { init(); const p = pats[cur]; if (p.fixed) { p.fixed = false; paintPats(); return; } stash(); p.fixed = true; if (!newPat()) paintPats(); $('seqnote').textContent = '次のパターンは今のをコピーして始まります。少し変える、または「おまかせ」で別の曲調を押してください。'; };
 $('songbtn').onclick = () => { if (!song.length) { $('songline').textContent = 'まず「演奏を曲の並びに残す」で、前へ・次へを使って弾いてみてください。'; return; } queued = null; liveRec = false; stash(); songMode = !songMode; songPos = -1; if (songMode && !playing) togglePlay(); paintPats(); };
 $('songpop').onclick = () => { song.pop(); if (!song.length) songMode = false; songPos = -1; paintPats(); };
+// ---------- 音が見えるパッド ----------
+function peaksOf(d, bins) { const out = new Float32Array(bins), per = d.length / bins; let mx = 0;
+  for (let k = 0; k < bins; k++) { const a = Math.floor(k * per), z = Math.max(a + 1, Math.floor((k + 1) * per)), st = Math.max(1, (z - a) >> 7); let m = 0; for (let i = a; i < z && i < d.length; i += st) { const v = Math.abs(d[i]); if (v > m) m = v; } out[k] = m; if (m > mx) mx = m; }
+  if (mx > 0) for (let k = 0; k < bins; k++) out[k] /= mx; return out; }
+const DSHAPE = { kick: [0.45, 0.6], snare: [0.2, 0.9], hat: [0.05, 1], open: [0.32, 1], clap: [0.12, 1], bass: [0.5, 0.4] };
+function drumPeaks(pd, bins) { const [dec, rough] = DSHAPE[pd.k] || [0.3, 0.5], out = new Float32Array(bins); let seed = (pd.k.length * 97 + (pd.v || 0) * 13) | 0;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  for (let k = 0; k < bins; k++) { const t = k / bins, e = (k < 2 ? 0.6 + 0.2 * k : 1) * Math.exp(-t / (dec * 1.4) * 3) * (pd.k === 'clap' && k < bins * 0.06 ? 0.6 + 0.4 * ((k % 3) === 0) : 1); out[k] = e * (1 - rough * 0.5 + rough * 0.5 * rnd()); } return out; }
+function padPeaks(pd) { if (!ctx || !pd || pd.kind === 'empty' || pd.wait) return null;
+  if (pd.kind === 'drum') return pd._dp || (pd._dp = drumPeaks(pd, 48));
+  const b = procSeg(pd); if (pd._pb !== b) { pd._pb = b; pd._pk = peaksOf(b.getChannelData(0), 48); } return pd._pk; }
+function drawBars(cv, pk, color) { const W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1; if (!W || !H) return; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, W, H); g.fillStyle = color;
+  const n = pk.length, bw = W / n; for (let k = 0; k < n; k++) { const h = Math.max(1.5, pk[k] * H); g.fillRect(k * bw + bw * 0.15, (H - h) / 2, Math.max(1, bw * 0.7), h); } }
+function drawPadWaves() { ['cpads', 'pads'].forEach((id) => [...$(id).children].forEach((el) => { const cv = el.querySelector('canvas.pw'); if (!cv) return; const pd = padsD[+el.dataset.p], pk = padPeaks(pd); if (pk) drawBars(cv, pk, pd.kind === 'drum' ? 'rgba(76,201,240,.75)' : 'rgba(245,165,36,.85)'); })); }
+// ---------- 選んだ音を大きく見る・切る ----------
+let wv = null, wdrag = null, phT0 = 0, phDur = 0, phRaf = 0;
+function rawPeaks(pd, W) { const fx = pd.fx || FX0(), key = [pd.off, pd.len, fx.rev ^ rev, W].join();
+  if (pd._rk === key) return pd._rp; const b = pd.src.buf, sr = b.sampleRate, o = Math.floor(pd.off * sr), n = Math.max(1, Math.min(b.length - o, Math.floor(pd.len * sr))), d = new Float32Array(n);
+  for (let c = 0; c < b.numberOfChannels; c++) { const x = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] += x[o + i]; }
+  if (fx.rev ^ rev) d.reverse(); pd._rk = key; pd._rp = peaksOf(d, W); return pd._rp; }
 function drawWave() {
   const cv = $('wave'), W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1; if (!W) return; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
-  const pd = padsD[sel]; g.fillStyle = '#A8A39A'; g.font = '12px sans-serif';
-  if (!ctx || !pd || pd.kind === 'empty' || pd.wait) { g.fillText(pd && pd.kind === 'empty' ? 'パッドを長押しすると録音できます' : 'パッドを押すと鳴ります', 10, H / 2 + 4); return; }
-  if (pd.kind === 'drum') { g.fillText('ドラム・ベース：' + pd.name, 10, H / 2 + 4); return; }
-  const b = procSeg(pd), d = b.getChannelData(0), per = Math.max(1, Math.floor(d.length / W)), r = padRate(pd, b.duration);
-  for (let x = 0; x < W; x++) { let m = 0; for (let i = 0; i < per; i += 4) m = Math.max(m, Math.abs(d[x * per + i] || 0)); g.fillStyle = '#F5A524'; const h = Math.max(1, m * H * 0.9); g.fillRect(x, (H - h) / 2, 1, h); }
-  g.fillStyle = '#F2F0EB'; g.fillText((b.duration / r).toFixed(2) + '秒', 8, 14);
+  const pd = padsD[sel]; g.fillStyle = '#A8A39A'; g.font = '13px sans-serif'; wv = null; $('wreset').disabled = true;
+  if ($('selttl')) $('selttl').textContent = pn(sel) + (pd && pd.name && pd.kind !== 'empty' ? '　' + pd.name : ' の音');
+  if (!ctx || !pd || pd.kind === 'empty' || pd.wait) { g.fillText(pd && pd.kind === 'empty' ? 'このパッドは空です。長押しすると録音できます' : 'パッドを押すと、ここに音の形が出ます', 12, H / 2 + 4); return; }
+  if (pd.kind === 'drum') { const pk = drumPeaks(pd, Math.floor(W / 4)); drawBars(cv, pk, 'rgba(76,201,240,.8)'); g.fillStyle = '#F2F0EB'; g.fillText('ドラム・ベース：' + pd.name, 10, 18); return; }
+  const fx = pd.fx || (pd.fx = FX0()), a = fx.a || 0, z = fx.z == null ? 1 : fx.z, pk = rawPeaks(pd, Math.floor(W)), xa = a * W, xz = z * W;
+  wv = { W, a, z }; $('wreset').disabled = !(a > 0 || z < 1);
+  for (let x = 0; x < W; x++) { const h = Math.max(1, pk[x] * H * 0.86), inR = x >= xa && x <= xz; g.fillStyle = inR ? '#F5A524' : '#4A4032'; g.fillRect(x, (H - h) / 2, 1, h); }
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, xa, H); g.fillRect(xz, 0, W - xz, H);
+  [xa, xz].forEach((x, k) => { g.fillStyle = '#F2F0EB'; g.fillRect(Math.round(x) - (k ? 2 : 0), 0, 2, H); g.beginPath(); const y = H - 2, s = 11; if (k) { g.moveTo(x, y - s * 1.6); g.lineTo(x - s, y - s * 0.8); g.lineTo(x, y); } else { g.moveTo(x, y - s * 1.6); g.lineTo(x + s, y - s * 0.8); g.lineTo(x, y); } g.fill(); });
+  const b = procSeg(pd), r = padRate(pd, b.duration); g.fillStyle = '#F2F0EB'; g.font = '12px sans-serif'; g.fillText((b.duration / r).toFixed(2) + '秒', 8, 16);
+  if (phDur && ctx.currentTime - phT0 < phDur) { const f = (ctx.currentTime - phT0) / phDur, x = xa + (xz - xa) * f; g.fillStyle = '#4CC9F0'; g.fillRect(x, 0, 2, H); }
 }
+function playhead() { cancelAnimationFrame(phRaf); const pd = padsD[sel]; if (!pd || pd.kind !== 'buf' || pd.wait) return; const b = procSeg(pd); phT0 = ctx.currentTime; phDur = b.duration / padRate(pd, b.duration);
+  const tick = () => { drawWave(); if (ctx.currentTime - phT0 < phDur) phRaf = requestAnimationFrame(tick); else { phDur = 0; drawWave(); } }; tick(); }
+function wx(e) { const r = $('wave').getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); }
+$('wfig').addEventListener('pointerdown', (e) => { init(); if (!wv) { const pd = padsD[sel]; if (pd && pd.kind !== 'empty' && !pd.wait) { playPad(ctx.currentTime, sel); } return; } e.preventDefault();
+  const f = wx(e), da = Math.abs(f - wv.a) * wv.W, dz = Math.abs(f - wv.z) * wv.W, near = Math.min(da, dz) < 36;
+  if (near) { wdrag = da <= dz ? 'a' : 'z'; $('wfig').setPointerCapture(e.pointerId); } else { wdrag = null; playPad(ctx.currentTime, sel); playhead(); } });
+$('wfig').addEventListener('pointermove', (e) => { if (!wdrag) return; const pd = padsD[sel]; if (!pd || pd.kind !== 'buf') return; const fx = pd.fx || (pd.fx = FX0()), f = wx(e), gap = 0.02;
+  if (wdrag === 'a') fx.a = Math.min(f, (fx.z == null ? 1 : fx.z) - gap); else fx.z = Math.max(f, (fx.a || 0) + gap); pd._k = null; drawWave(); });
+const wend = () => { if (!wdrag) return; wdrag = null; paintPads(); playPad(ctx.currentTime, sel); playhead(); };
+$('wfig').addEventListener('pointerup', wend); $('wfig').addEventListener('pointercancel', wend);
+$('wplay').onclick = () => { init(); const pd = padsD[sel]; if (!pd || pd.kind === 'empty' || pd.wait) return; playPad(ctx.currentTime, sel); flash('cpads', sel); playhead(); };
+$('wreset').onclick = () => { const pd = padsD[sel]; if (!pd || pd.kind !== 'buf') return; const fx = pd.fx || (pd.fx = FX0()); fx.a = 0; fx.z = 1; pd._k = null; paintPads(); drawWave(); };
 new ResizeObserver(drawWave).observe($('wave'));
 const load = async (e) => { const f = e.target.files[0]; if (!f) return; init(); $('fname').textContent = '読み込み中…'; try { const ab = await f.arrayBuffer(); const b = await new Promise((ok, ng) => ctx.decodeAudioData(ab, ok, ng)); setSource(b, f.name); padsD[sel] = { kind: 'buf', src, off: 0, len: b.duration, name: f.name.slice(0, 8), fx: FX0() }; $('fname').textContent = '「' + f.name + '」を' + pn(sel) + 'に入れました。切って並べることもできます'; paintPads(); drawWave(); } catch (err) { $('fname').textContent = 'この形式は読めませんでした。mp3・wav・m4a を試してください'; } };
 $('file').addEventListener('change', load); 
@@ -480,7 +529,7 @@ $('clear').onclick = () => { save(); grid = blank(); paintSeq(); };
 document.addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); togglePlay(); } });
 function paintAll() { paintPats(); paintPads(); paintKit(); paintSeq(); paintChop(); paintSfx(); paintSwing(); paintTex(); paintAi(); drawWave(); }
 stash(); paintAll();
-function showTab(t) { document.querySelectorAll('.tab').forEach((e) => e.classList.toggle('show', e.dataset.tab === t)); document.querySelectorAll('#tabs button').forEach((e) => e.classList.toggle('cur', e.dataset.t === t)); window.scrollTo(0, 0); if (t === '1') drawWave(); document.querySelector('.live').style.display = t === '1' ? 'none' : ''; }
+function showTab(t) { document.querySelectorAll('.tab').forEach((e) => e.classList.toggle('show', e.dataset.tab === t)); document.querySelectorAll('#tabs button').forEach((e) => e.classList.toggle('cur', e.dataset.t === t)); window.scrollTo(0, 0); if (t === '1') drawWave(); drawPadWaves(); document.querySelector('.live').style.display = t === '1' ? 'none' : ''; }
 $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) showTab(b.dataset.t); };
 showTab('1');
 }
