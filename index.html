@@ -108,7 +108,7 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 <body>
 <div class="wrap">
 <header class="top">
-<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/08-1</span></div>
+<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/12-1</span></div>
 <div class="bar">
 <button class="play" id="play" aria-label="再生・停止">▶</button>
 <div class="bpm"><label for="bpm">BPM</label><input id="bpm" type="range" min="60" max="150" value="90"><b id="bpmv">90</b></div>
@@ -373,7 +373,8 @@ function stopRec() {
   $('mic').textContent = '● 録音する'; $('mic').classList.remove('on');
   const n = chunks.reduce((a, c) => a + c.length, 0); if (n < ctx.sampleRate * 0.15) { $('micnote').textContent = '短すぎました。もう少し長く押してください'; paintPads(); return; }
   const b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); let o = 0; chunks.forEach((c) => { d.set(c, o); o += c.length; });
-  let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(d[i])); if (pk < 0.0005) { $('micnote').textContent = '音が入っていませんでした（マイクが無音）。ほかのアプリがマイクを使っていないか確かめて、もう一度どうぞ'; paintPads(); return; } if (pk > 0.01) for (let i = 0; i < n; i++) d[i] *= 0.9 / pk;
+  let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(d[i])); if (pk < 0.0005) { $('micnote').textContent = '音が入っていませんでした（マイクが無音）。ほかのアプリがマイクを使っていないか確かめて、もう一度どうぞ'; paintPads(); return; } { const T = 0.891; for (let i = 0; i < n; i++) d[i] *= T / pk; let rs = 0; for (let i = 0; i < n; i++) rs += d[i] * d[i]; const rms = Math.sqrt(rs / n), ex = Math.min(4, Math.max(1, 0.16 / (rms || 1)));
+    if (ex > 1.05) { const g = ex * 1.2, k = T / Math.tanh(g); for (let i = 0; i < n; i++) d[i] = k * Math.tanh(g * d[i] / T); } }
   const fade = Math.min(n, Math.floor(ctx.sampleRate * 0.01)); for (let i = 0; i < fade; i++) { d[i] *= i / fade; d[n - 1 - i] *= i / fade; }
   const name = '録音' + pn(p); setSource(b, name); padsD[p] = { kind: 'buf', src, off: 0, len: b.duration, name, fx: FX0() }; sel = p;
   $('micnote').textContent = pn(p) + 'に入れました（' + b.duration.toFixed(1) + '秒）。押すと鳴ります。下で雑音・反転・速さを直せます'; paintPads(); drawWave();
