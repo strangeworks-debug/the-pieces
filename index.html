@@ -108,7 +108,7 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 <body>
 <div class="wrap">
 <header class="top">
-<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/12-2</span></div>
+<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/12-3</span></div>
 <div class="bar">
 <button class="play" id="play" aria-label="再生・停止">▶</button>
 <div class="bpm"><label for="bpm">BPM</label><input id="bpm" type="range" min="60" max="150" value="90"><b id="bpmv">90</b></div>
@@ -338,13 +338,16 @@ $('pads').addEventListener('pointerdown', (e) => { const b = e.target.closest('.
 $('pads').addEventListener('keydown', (e) => { const b = e.target.closest('.pad'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hitPad(+b.dataset.p); } });
 $('cpads').addEventListener('pointerdown', (e) => { const b = e.target.closest('.pad'); if (!b) return; e.preventDefault(); init(); if (ctx.state !== 'running') ctx.resume();
   if (recLock) { if (+b.dataset.p === recPad) stopRec(); else $('micnote').textContent = pn(recPad) + 'に録音中です。赤く点滅している' + pn(recPad) + 'をタップすると止まります'; return; }
-  const p = +b.dataset.p; holdP = p; holdY = e.clientY; holdRec = false; sel = p; paintPads(); const el = padEl('cpads', p); if (el) el.classList.add('hold');
+  const p = +b.dataset.p; holdP = p; holdY = e.clientY; holdX = e.clientX; holdRec = false; sel = p; paintPads(); const el = padEl('cpads', p); if (el) el.classList.add('hold');
   const ready = micReady(); if (ready) beginCap(p);
   clearTimeout(holdT); holdT = setTimeout(() => { if (holdP !== p) return;
     if (!ready) { holdP = -1; askMic(true); return; }
-    holdRec = true; $('mic').textContent = '■ 止める（録音中）'; $('mic').classList.add('on'); $('micnote').textContent = pn(p) + 'に録音中…指を離すと止まります。上へスライドすると、離しても録り続けます'; recPad = p; const el2 = padEl('cpads', p); if (el2) { el2.classList.add('recing'); const t = document.createElement('div'); t.className = 'locktip'; t.id = 'locktip'; t.textContent = '↑ 上へスライドで録り続ける'; const r = el2.getBoundingClientRect(); t.style.position = 'fixed'; t.style.left = (r.left + r.width / 2) + 'px'; t.style.top = (r.top - 6) + 'px'; document.body.appendChild(t); } }, 350); });
+    holdRec = true; $('mic').textContent = '■ 止める（録音中）'; $('mic').classList.add('on'); $('micnote').textContent = pn(p) + 'に録音中…指を離すと止まります。上へスライドで録り続ける、左へスライドで取り消し'; recPad = p; const el2 = padEl('cpads', p); if (el2) { el2.classList.add('recing'); const t = document.createElement('div'); t.className = 'locktip'; t.id = 'locktip'; t.textContent = '↑ 上で録り続ける　← 左で取り消し'; const r = el2.getBoundingClientRect(); t.style.position = 'fixed'; t.style.left = (r.left + r.width / 2) + 'px'; t.style.top = (r.top - 6) + 'px'; document.body.appendChild(t); const hw = t.offsetWidth / 2; t.style.left = Math.min(innerWidth - hw - 8, Math.max(hw + 8, r.left + r.width / 2)) + 'px'; } }, 350); });
 const dropTip = () => { const t = $('locktip'); if (t) t.remove(); };
-document.addEventListener('pointermove', (e) => { if (holdP < 0 || !holdRec || recLock) return; if (holdY - e.clientY > 50) { recLock = true; holdRec = false; holdP = -1; dropTip(); if (navigator.vibrate) navigator.vibrate(20);
+document.addEventListener('pointermove', (e) => { if (holdP < 0 || !holdRec || recLock) return;
+  if (holdX - e.clientX > 50 && holdX - e.clientX > holdY - e.clientY) { const p = holdP; holdRec = false; holdP = -1; clearTimeout(holdT); dropCap(); recPad = -1; dropTip(); $('mic').textContent = '● 録音する'; $('mic').classList.remove('on');
+    $('micnote').textContent = '取り消しました。' + pn(p) + 'の音はそのままです'; paintPads(); return; }
+  if (holdY - e.clientY > 50) { recLock = true; holdRec = false; holdP = -1; dropTip(); if (navigator.vibrate) navigator.vibrate(20);
   $('micnote').textContent = pn(recPad) + 'に録り続けています。赤く点滅している' + pn(recPad) + 'をタップすると止まります'; const el = padEl('cpads', recPad); if (el) { el.classList.remove('hold'); el.classList.add('lock'); } } });
 document.addEventListener('pointerup', () => { dropTip(); if (holdP < 0) return; const p = holdP; holdP = -1; clearTimeout(holdT); if (holdRec) { holdRec = false; stopRec(); } else { dropCap(); pickPad(p); } });
 document.addEventListener('pointercancel', () => { dropTip(); if (holdP < 0) return; holdP = -1; clearTimeout(holdT); if (holdRec) { holdRec = false; stopRec(); } else dropCap(); });
@@ -354,7 +357,7 @@ function paintKit() { $('kit').innerHTML = KIT.map(([k, v, n], i) => `<button da
 $('emptyPad').onclick = () => { padsD[sel] = { kind: 'empty' }; paintPads(); };
 $('wholePad').onclick = () => { init(); if (!src) return; padsD[sel] = { kind: 'buf', src, off: 0, len: src.buf.duration, name: src.name.slice(0, 8), fx: FX0() }; pickPad(sel); };
 $('goMake').onclick = () => showTab('2');
-let micSt = null, micStream = null, holdT = null, holdP = -1, holdRec = false, holdY = 0, recLock = false, recPad = -1;
+let micSt = null, micStream = null, holdT = null, holdP = -1, holdRec = false, holdY = 0, holdX = 0, recLock = false, recPad = -1;
 const micReady = () => !!(micStream && micStream.getTracks().some((t) => t.readyState === 'live'));
 async function askMic(fromHold) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('micnote').textContent = 'このブラウザではマイクが使えません。iPhoneのSafariで https://strangeworks-debug.github.io/the-pieces/ を開いてください'; return false; }
