@@ -1,0 +1,394 @@
+{
+ "boombap": [
+  {
+   "f": "01.wav",
+   "name": "キック",
+   "role": "kick",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/kick/room_kick_snoff_vl4_rr1.flac"
+  },
+  {
+   "f": "02.wav",
+   "name": "キック2",
+   "role": "kick",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/kick/room_kick_snon_vl4_rr1.flac"
+  },
+  {
+   "f": "03.wav",
+   "name": "スネア",
+   "role": "snare",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/snare/room_snare_center_vl36.flac"
+  },
+  {
+   "f": "04.wav",
+   "name": "リム",
+   "role": "snare",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/snare/room_snare_rimshot_vl12.flac"
+  },
+  {
+   "f": "05.wav",
+   "name": "クロス",
+   "role": "snare",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/snare/room_snare_crossstick_vl16.flac"
+  },
+  {
+   "f": "06.wav",
+   "name": "ミュート",
+   "role": "snare",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/snare/room_snare_muted_vl16.flac"
+  },
+  {
+   "f": "07.wav",
+   "name": "ハット",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/hh/room_hh_closed_vl4_rr1.flac"
+  },
+  {
+   "f": "08.wav",
+   "name": "ハット弱",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/hh/room_hh_closed_vl2_rr1.flac"
+  },
+  {
+   "f": "09.wav",
+   "name": "ハーフ",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/hh/room_hh_half_vl4_rr1.flac"
+  },
+  {
+   "f": "10.wav",
+   "name": "オープン",
+   "role": "open",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/hh/room_hh_open_vl4_rr1.flac"
+  },
+  {
+   "f": "11.wav",
+   "name": "ペダル",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/hh/room_hh_pedal_vl3_rr1.flac"
+  },
+  {
+   "f": "12.wav",
+   "name": "ライド",
+   "role": "ride",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/ride/room_ride_ride_vl3_rr1.flac"
+  },
+  {
+   "f": "13.wav",
+   "name": "ライドベル",
+   "role": "ride",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/ride/room_ride_bell_vl3_rr1.flac"
+  },
+  {
+   "f": "14.wav",
+   "name": "クラッシュ",
+   "role": "crash",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/crash/room_crash_crash_vl3_rr1.flac"
+  },
+  {
+   "f": "15.wav",
+   "name": "ロータム",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/ltom/room_ltom_center_vl16.flac"
+  },
+  {
+   "f": "16.wav",
+   "name": "ハイタム",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/room/htom/room_htom_center_vl16.flac"
+  }
+ ],
+ "lofi": [
+  {
+   "f": "01.wav",
+   "name": "キック",
+   "role": "kick",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/kick/lofi_kick_snoff_vl4_rr1.flac"
+  },
+  {
+   "f": "02.wav",
+   "name": "キック2",
+   "role": "kick",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/kick/lofi_kick_snon_vl4_rr1.flac"
+  },
+  {
+   "f": "03.wav",
+   "name": "スネア",
+   "role": "snare",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/snare/lofi_snare_center_vl36.flac"
+  },
+  {
+   "f": "04.wav",
+   "name": "リム",
+   "role": "snare",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/snare/lofi_snare_rimshot_vl12.flac"
+  },
+  {
+   "f": "05.wav",
+   "name": "クロス",
+   "role": "snare",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/snare/lofi_snare_crossstick_vl16.flac"
+  },
+  {
+   "f": "06.wav",
+   "name": "ミュート",
+   "role": "snare",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/snare/lofi_snare_muted_vl16.flac"
+  },
+  {
+   "f": "07.wav",
+   "name": "ハット",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/hh/lofi_hh_closed_vl4_rr1.flac"
+  },
+  {
+   "f": "08.wav",
+   "name": "ハット弱",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/hh/lofi_hh_closed_vl2_rr1.flac"
+  },
+  {
+   "f": "09.wav",
+   "name": "ハーフ",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/hh/lofi_hh_half_vl4_rr1.flac"
+  },
+  {
+   "f": "10.wav",
+   "name": "オープン",
+   "role": "open",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/hh/lofi_hh_open_vl4_rr1.flac"
+  },
+  {
+   "f": "11.wav",
+   "name": "ペダル",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/hh/lofi_hh_pedal_vl3_rr1.flac"
+  },
+  {
+   "f": "12.wav",
+   "name": "ライド",
+   "role": "ride",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/ride/lofi_ride_ride_vl3_rr1.flac"
+  },
+  {
+   "f": "13.wav",
+   "name": "ライドベル",
+   "role": "ride",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/ride/lofi_ride_bell_vl3_rr1.flac"
+  },
+  {
+   "f": "14.wav",
+   "name": "クラッシュ",
+   "role": "crash",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/crash/lofi_crash_crash_vl3_rr1.flac"
+  },
+  {
+   "f": "15.wav",
+   "name": "ロータム",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/ltom/lofi_ltom_center_vl16.flac"
+  },
+  {
+   "f": "16.wav",
+   "name": "ハイタム",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/lofi/htom/lofi_htom_center_vl16.flac"
+  }
+ ],
+ "tight": [
+  {
+   "f": "01.wav",
+   "name": "キック",
+   "role": "kick",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/kick/mid_kick_snoff_vl4_rr1.flac"
+  },
+  {
+   "f": "02.wav",
+   "name": "キック2",
+   "role": "kick",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/kick/mid_kick_snon_vl4_rr1.flac"
+  },
+  {
+   "f": "03.wav",
+   "name": "スネア",
+   "role": "snare",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/snare/mid_snare_center_vl36.flac"
+  },
+  {
+   "f": "04.wav",
+   "name": "リム",
+   "role": "snare",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/snare/mid_snare_rimshot_vl12.flac"
+  },
+  {
+   "f": "05.wav",
+   "name": "クロス",
+   "role": "snare",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/snare/mid_snare_crossstick_vl16.flac"
+  },
+  {
+   "f": "06.wav",
+   "name": "ミュート",
+   "role": "snare",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/snare/mid_snare_muted_vl16.flac"
+  },
+  {
+   "f": "07.wav",
+   "name": "ハット",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/hh/mid_hh_closed_vl4_rr1.flac"
+  },
+  {
+   "f": "08.wav",
+   "name": "ハット弱",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/hh/mid_hh_closed_vl2_rr1.flac"
+  },
+  {
+   "f": "09.wav",
+   "name": "ハーフ",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/hh/mid_hh_half_vl4_rr1.flac"
+  },
+  {
+   "f": "10.wav",
+   "name": "オープン",
+   "role": "open",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/hh/mid_hh_open_vl4_rr1.flac"
+  },
+  {
+   "f": "11.wav",
+   "name": "ペダル",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/hh/mid_hh_pedal_vl3_rr1.flac"
+  },
+  {
+   "f": "12.wav",
+   "name": "ライド",
+   "role": "ride",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/ride/mid_ride_ride_vl3_rr1.flac"
+  },
+  {
+   "f": "13.wav",
+   "name": "ライドベル",
+   "role": "ride",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/ride/mid_ride_bell_vl3_rr1.flac"
+  },
+  {
+   "f": "14.wav",
+   "name": "クラッシュ",
+   "role": "crash",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/crash/mid_crash_crash_vl3_rr1.flac"
+  },
+  {
+   "f": "15.wav",
+   "name": "ロータム",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/ltom/mid_ltom_center_vl16.flac"
+  },
+  {
+   "f": "16.wav",
+   "name": "ハイタム",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/mid/htom/mid_htom_center_vl16.flac"
+  }
+ ],
+ "perc": [
+  {
+   "f": "01.wav",
+   "name": "シェイカー",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/shaker/LShaker_Shake1U_rr1_Close.wav"
+  },
+  {
+   "f": "02.wav",
+   "name": "タンバリン",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/tambourine/Tamb1_Shake_rr1_Close.wav"
+  },
+  {
+   "f": "03.wav",
+   "name": "カウベル",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/cowbell/Cowbell1_Normal_v3_rr1_Close.wav"
+  },
+  {
+   "f": "04.wav",
+   "name": "コンガ",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/conga/Conga_22_HitN_51_100_rr1_Close.wav"
+  },
+  {
+   "f": "05.wav",
+   "name": "クラベス",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/claves/Claves1_Hit_v3_rr1_Close.wav"
+  },
+  {
+   "f": "06.wav",
+   "name": "アゴゴ高",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/agogo/Agogo_High_v3_rr1_Close.wav"
+  },
+  {
+   "f": "07.wav",
+   "name": "アゴゴ低",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/agogo/Agogo_Low_v2_rr1_Close.wav"
+  },
+  {
+   "f": "08.wav",
+   "name": "ボンゴ高",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/bongoh/BongoH_Hit1_v3_rr1_Close.wav"
+  },
+  {
+   "f": "09.wav",
+   "name": "ボンゴ低",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/bongol/BongoL_Hit1_v3_rr1_Close.wav"
+  },
+  {
+   "f": "10.wav",
+   "name": "トライアン",
+   "role": "open",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/triangle/Triangle1_HitM_v1_rr1_Close.wav"
+  },
+  {
+   "f": "11.wav",
+   "name": "カバサ",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/cabasa/Cabasa1_Rub_v2_rr1_Close.wav"
+  },
+  {
+   "f": "12.wav",
+   "name": "ギロ",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/guiro/Guiro_Med_rr1_Close.wav"
+  },
+  {
+   "f": "13.wav",
+   "name": "トゥンバ",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/tumba/Tumba_24_HitN_71_100_rr1_Close.wav"
+  },
+  {
+   "f": "14.wav",
+   "name": "ビブラ",
+   "role": "perc",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/vibraslap/Vibraslap1_1_Hit_71_127_rr1_Close.wav"
+  },
+  {
+   "f": "15.wav",
+   "name": "ベルツリー",
+   "role": "open",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/belltree/BellTree_Stroke_rr1_Close.wav"
+  },
+  {
+   "f": "16.wav",
+   "name": "スレイベル",
+   "role": "hat",
+   "src": "https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/perc/close/sleighbells/Sleighbells_Hit_rr1_Close.wav"
+  }
+ ]
+}
