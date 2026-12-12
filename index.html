@@ -105,14 +105,14 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 .stage .hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .stage .hd b{font-size:15px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stage .hd span{flex:none}.stage .hd span{font-size:11px;color:var(--mut)}
 .stage .fig{height:120px;margin:8px 0 6px;touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer}
-.stage .row button{min-height:38px;border-radius:19px;font-size:12px;flex:1}
+.stage .row button{min-height:38px;border-radius:19px;font-size:12px;flex:1;padding:0 6px;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.pad{transition:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header class="top">
-<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/12-8</span></div>
+<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/12-9</span></div>
 <div class="bar">
 <button class="play" id="play" aria-label="再生・停止">▶</button>
 <div class="bpm"><label for="bpm">BPM</label><input id="bpm" type="range" min="60" max="180" value="90"><b id="bpmv">90</b></div>
@@ -248,6 +248,15 @@ function makeDefault() {
   const chords = [[220, 261.6, 329.6, 392], [146.8, 220, 261.6, 349.2], [196, 246.9, 293.7, 349.2], [130.8, 196, 246.9, 329.6]];
   const seg = len / 4;
   chords.forEach((ch, ci) => { for (let hit = 0; hit < 2; hit++) { const st = Math.floor(ci * seg + hit * seg * 0.62); for (let i = 0; i < seg * 0.9 && st + i < len; i++) { const t = i / sr, env = Math.exp(-t * (hit ? 3.2 : 1.8)) * (1 - Math.exp(-t * 300)); let s = 0; ch.forEach((f, k) => { s += Math.sin(2 * Math.PI * f * t) * (1 + 0.3 * Math.sin(2 * Math.PI * f * 2 * t)) / (k + 2); }); d[st + i] += s * env * 0.32 * (1 + 0.15 * Math.sin(2 * Math.PI * 4.5 * t)); } } });
+  // 見本フレーズにドラムとベースを焼き込む（2小節・BPM90）
+  const sd = 60 / 90 / 4, add = (at, n, fn) => { const o = Math.floor(at * sr); for (let i = 0; i < n && o + i < len; i++) d[o + i] += fn(i / sr, i); };
+  let seed = 7; const nz = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; };
+  for (let bar = 0; bar < 2; bar++) { const b0 = bar * 16 * sd;
+    [0, 7, 10].concat(bar ? [15] : []).forEach((st) => { let ph = 0; add(b0 + st * sd, Math.floor(sr * 0.45), (t) => { const f = 45 + 110 * Math.exp(-t * 28); ph += 2 * Math.PI * f / sr; return Math.sin(ph) * Math.exp(-t * 7) * 0.95; }); });
+    [4, 12].forEach((st) => { let pv = 0; add(b0 + st * sd, Math.floor(sr * 0.25), (t) => { const n = nz(), hp = n - pv; pv = n; return hp * 0.32 * Math.exp(-t * 16) + Math.sin(2 * Math.PI * 185 * t) * 0.35 * Math.exp(-t * 28); }); });
+    for (let st = 0; st < 16; st += 2) { let p1 = 0, p2 = 0; const a = st % 4 === 2 ? 0.16 : 0.1; add(b0 + st * sd, Math.floor(sr * 0.07), (t) => { const n = nz(), h1 = n - p1; p1 = n; const h2 = h1 - p2; p2 = h1; return h2 * a * Math.exp(-t * 70); }); } }
+  chords.forEach((ch, ci) => { const f = ch[0] / 2; [0, 0.62].forEach((pos, k) => { add((ci * seg + seg * pos) / sr, Math.floor(seg * (k ? 0.36 : 0.6)), (t) => { const env = Math.exp(-t * 2.2) * (1 - Math.exp(-t * 200)); return (Math.sin(2 * Math.PI * f * t) + 0.3 * Math.sin(2 * Math.PI * f * 2 * t)) * env * 0.55; }); }); });
+  let pk = 0; for (let i = 0; i < len; i++) pk = Math.max(pk, Math.abs(d[i])); if (pk > 0) for (let i = 0; i < len; i++) d[i] *= 0.9 / pk;
   setSource(b, 'フレーズ'); chopTo(8, true);
 }
 function setSource(b, name) {
