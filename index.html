@@ -39,7 +39,7 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 .pad{aspect-ratio:1;border-radius:16px;border:2px solid transparent;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:8px;font-size:11px;user-select:none;-webkit-user-select:none;transition:transform .05s}
 .pad b{font-size:17px;font-weight:900}
 .pad.s{background:#2B2418}.pad.d{background:#1B2A30}
-.pad.sel{border-color:var(--amb)}.pad.hold{transform:scale(.96)}.pad.recing{background:#7A2222!important;border-color:#FF6B6B;color:#fff}.pad.recing span::after{content:' 録音中'}
+.pad.sel{border-color:var(--amb)}.pad.hold{transform:scale(.96)}.pad.recing{background:#7A2222!important;border-color:#FF6B6B;color:#fff}.pad.recing span{font-size:0}.pad.recing span::after{content:'録音中';font-size:12px;font-weight:700}.pad.lock{animation:blink 1s steps(2,jump-none) infinite}.pad.lock span::after{content:'■ 止める'}@keyframes blink{50%{background:#3A1212!important;border-color:#7A2222}}.locktip{position:absolute;left:50%;transform:translate(-50%,-100%);top:-6px;background:#FF6B6B;color:#fff;font-size:11px;font-weight:700;padding:4px 8px;border-radius:10px;white-space:nowrap;pointer-events:none;z-index:7}
 #cpads .pad{-webkit-touch-callout:none;touch-action:none}.pad.e{background:#161616;color:var(--mut);border:1px dashed var(--line)}
 .fxr{display:flex;align-items:center;gap:6px;margin:6px 0;flex-wrap:wrap}.fxr>span{width:5.5em;font-size:12px;color:var(--mut);flex:none}.fxr button{min-height:36px;border-radius:18px;font-size:12px;padding:0 10px}
 .banks button{flex:1;min-height:40px}
@@ -108,7 +108,7 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 <body>
 <div class="wrap">
 <header class="top">
-<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/12-1</span></div>
+<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/12-2</span></div>
 <div class="bar">
 <button class="play" id="play" aria-label="再生・停止">▶</button>
 <div class="bpm"><label for="bpm">BPM</label><input id="bpm" type="range" min="60" max="150" value="90"><b id="bpmv">90</b></div>
@@ -322,7 +322,7 @@ function pickPad(p) { init(); sel = p; playPad(ctx.currentTime, p); paintPads();
 // ---------- UI ----------
 $('beats').innerHTML = Array(N).fill('<i></i>').join('');
 function paintNow() { [...$('beats').children].forEach((e, i) => e.classList.toggle('now', i === uiStep)); document.querySelectorAll('.st,.mcells i').forEach((e) => e.classList.toggle('now', +e.dataset.s === uiStep)); }
-function padHTML(i) { const pd = padsD[i], e = !pd || pd.kind === 'empty'; return `<button class="pad ${e ? 'e' : pd.kind === 'drum' ? 'd' : 's'}${i === sel ? ' sel' : ''}" data-p="${i}" aria-label="パッド${pn(i)}">${e ? '' : '<canvas class="pw"></canvas>'}<b>${pn(i)}</b><span>${e ? '長押しで録音' : pd.name}</span></button>`; }
+function padHTML(i) { const pd = padsD[i], e = !pd || pd.kind === 'empty'; return `<button class="pad ${e ? 'e' : pd.kind === 'drum' ? 'd' : 's'}${i === sel ? ' sel' : ''}${i === recPad ? ' recing' + (recLock ? ' lock' : '') : ''}" data-p="${i}" aria-label="パッド${pn(i)}">${e ? '' : '<canvas class="pw"></canvas>'}<b>${pn(i)}</b><span>${e ? '長押しで録音' : pd.name}</span></button>`; }
 function paintPads() { const h = Array.from({ length: 16 }, (_, i) => padHTML(bank * 16 + i)).join(''); $('pads').innerHTML = h; $('cpads').innerHTML = h;
   const bh = [0, 1, 2, 3].map((k) => { const c = padsD.slice(k * 16, k * 16 + 16).filter((d) => d && d.kind !== 'empty').length; return `<button class="${k === bank ? 'on' : ''}" data-b="${k}">${'ABCD'[k]}ページ${c ? '<small style="opacity:.7">（' + c + '）</small>' : ''}</button>`; }).join('');
   $('banks').innerHTML = bh; $('banks2').innerHTML = bh; drawPadWaves(); paintFx(); }
@@ -337,20 +337,24 @@ $('fxbox').onclick = (e) => { const b = e.target.closest('button[data-k]'); if (
 $('pads').addEventListener('pointerdown', (e) => { const b = e.target.closest('.pad'); if (b) { e.preventDefault(); hitPad(+b.dataset.p); } });
 $('pads').addEventListener('keydown', (e) => { const b = e.target.closest('.pad'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hitPad(+b.dataset.p); } });
 $('cpads').addEventListener('pointerdown', (e) => { const b = e.target.closest('.pad'); if (!b) return; e.preventDefault(); init(); if (ctx.state !== 'running') ctx.resume();
-  const p = +b.dataset.p; holdP = p; holdRec = false; sel = p; paintPads(); const el = padEl('cpads', p); if (el) el.classList.add('hold');
+  if (recLock) { if (+b.dataset.p === recPad) stopRec(); else $('micnote').textContent = pn(recPad) + 'に録音中です。赤く点滅している' + pn(recPad) + 'をタップすると止まります'; return; }
+  const p = +b.dataset.p; holdP = p; holdY = e.clientY; holdRec = false; sel = p; paintPads(); const el = padEl('cpads', p); if (el) el.classList.add('hold');
   const ready = micReady(); if (ready) beginCap(p);
   clearTimeout(holdT); holdT = setTimeout(() => { if (holdP !== p) return;
     if (!ready) { holdP = -1; askMic(true); return; }
-    holdRec = true; $('mic').textContent = '■ 止める（録音中）'; $('mic').classList.add('on'); $('micnote').textContent = pn(p) + 'に録音中…（指を離すと止まります）'; const el2 = padEl('cpads', p); if (el2) el2.classList.add('recing'); }, 350); });
-document.addEventListener('pointerup', () => { if (holdP < 0) return; const p = holdP; holdP = -1; clearTimeout(holdT); if (holdRec) { holdRec = false; stopRec(); } else { dropCap(); pickPad(p); } });
-document.addEventListener('pointercancel', () => { if (holdP < 0) return; holdP = -1; clearTimeout(holdT); if (holdRec) { holdRec = false; stopRec(); } else dropCap(); });
+    holdRec = true; $('mic').textContent = '■ 止める（録音中）'; $('mic').classList.add('on'); $('micnote').textContent = pn(p) + 'に録音中…指を離すと止まります。上へスライドすると、離しても録り続けます'; recPad = p; const el2 = padEl('cpads', p); if (el2) { el2.classList.add('recing'); const t = document.createElement('div'); t.className = 'locktip'; t.id = 'locktip'; t.textContent = '↑ 上へスライドで録り続ける'; const r = el2.getBoundingClientRect(); t.style.position = 'fixed'; t.style.left = (r.left + r.width / 2) + 'px'; t.style.top = (r.top - 6) + 'px'; document.body.appendChild(t); } }, 350); });
+const dropTip = () => { const t = $('locktip'); if (t) t.remove(); };
+document.addEventListener('pointermove', (e) => { if (holdP < 0 || !holdRec || recLock) return; if (holdY - e.clientY > 50) { recLock = true; holdRec = false; holdP = -1; dropTip(); if (navigator.vibrate) navigator.vibrate(20);
+  $('micnote').textContent = pn(recPad) + 'に録り続けています。赤く点滅している' + pn(recPad) + 'をタップすると止まります'; const el = padEl('cpads', recPad); if (el) { el.classList.remove('hold'); el.classList.add('lock'); } } });
+document.addEventListener('pointerup', () => { dropTip(); if (holdP < 0) return; const p = holdP; holdP = -1; clearTimeout(holdT); if (holdRec) { holdRec = false; stopRec(); } else { dropCap(); pickPad(p); } });
+document.addEventListener('pointercancel', () => { dropTip(); if (holdP < 0) return; holdP = -1; clearTimeout(holdT); if (holdRec) { holdRec = false; stopRec(); } else dropCap(); });
 $('cpads').addEventListener('contextmenu', (e) => e.preventDefault());
 $('cpads').addEventListener('keydown', (e) => { const b = e.target.closest('.pad'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pickPad(+b.dataset.p); } });
 function paintKit() { $('kit').innerHTML = KIT.map(([k, v, n], i) => `<button data-i="${i}">${n}</button>`).join(''); $('kit').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; init(); const [k, v, n] = KIT[+b.dataset.i]; padsD[sel] = { kind: 'drum', k, v, name: n }; pickPad(sel); }; }
 $('emptyPad').onclick = () => { padsD[sel] = { kind: 'empty' }; paintPads(); };
 $('wholePad').onclick = () => { init(); if (!src) return; padsD[sel] = { kind: 'buf', src, off: 0, len: src.buf.duration, name: src.name.slice(0, 8), fx: FX0() }; pickPad(sel); };
 $('goMake').onclick = () => showTab('2');
-let micSt = null, micStream = null, holdT = null, holdP = -1, holdRec = false;
+let micSt = null, micStream = null, holdT = null, holdP = -1, holdRec = false, holdY = 0, recLock = false, recPad = -1;
 const micReady = () => !!(micStream && micStream.getTracks().some((t) => t.readyState === 'live'));
 async function askMic(fromHold) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('micnote').textContent = 'このブラウザではマイクが使えません。iPhoneのSafariで https://strangeworks-debug.github.io/the-pieces/ を開いてください'; return false; }
@@ -366,10 +370,10 @@ function beginCap(p) {
   srcN.connect(proc); proc.connect(mute); mute.connect(ctx.destination); micSt = { proc, srcN, mute, chunks, p };
 }
 function dropCap() { if (!micSt) return; micSt.proc.disconnect(); micSt.srcN.disconnect(); micSt.mute.disconnect(); micSt = null; }
-async function startRec(p) { init(); sel = p; if (!micReady() && !(await askMic(false))) return false; beginCap(p); $('mic').textContent = '■ 止める（録音中）'; $('mic').classList.add('on'); $('micnote').textContent = pn(p) + 'に録音中…'; paintPads(); const el = padEl('cpads', p); if (el) el.classList.add('recing'); return true; }
+async function startRec(p) { init(); sel = p; recPad = p; if (!micReady() && !(await askMic(false))) return false; beginCap(p); $('mic').textContent = '■ 止める（録音中）'; $('mic').classList.add('on'); $('micnote').textContent = pn(p) + 'に録音中…'; paintPads(); const el = padEl('cpads', p); if (el) el.classList.add('recing'); return true; }
 function paintMicBtn() { const b = $('micok'); if (b) b.style.display = micReady() ? 'none' : ''; }
 function stopRec() {
-  if (!micSt) return; const { proc, srcN, mute, chunks, p } = micSt; micSt = null; proc.disconnect(); srcN.disconnect(); mute.disconnect();
+  recLock = false; recPad = -1; dropTip(); if (!micSt) return; const { proc, srcN, mute, chunks, p } = micSt; micSt = null; proc.disconnect(); srcN.disconnect(); mute.disconnect();
   $('mic').textContent = '● 録音する'; $('mic').classList.remove('on');
   const n = chunks.reduce((a, c) => a + c.length, 0); if (n < ctx.sampleRate * 0.15) { $('micnote').textContent = '短すぎました。もう少し長く押してください'; paintPads(); return; }
   const b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); let o = 0; chunks.forEach((c) => { d.set(c, o); o += c.length; });
