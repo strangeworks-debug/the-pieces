@@ -112,7 +112,7 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 <body>
 <div class="wrap">
 <header class="top">
-<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/12-6</span></div>
+<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/12-7</span></div>
 <div class="bar">
 <button class="play" id="play" aria-label="再生・停止">▶</button>
 <div class="bpm"><label for="bpm">BPM</label><input id="bpm" type="range" min="60" max="150" value="90"><b id="bpmv">90</b></div>
@@ -149,6 +149,7 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 <div id="sfx" hidden></div>
 </div>
 <button id="goMake" class="wide on" style="min-height:60px;font-size:16px">この音で曲を作る →</button>
+<button id="autoGo" class="wide" style="min-height:52px">おまかせ：パッドの音で曲の下書きを作る →</button>
 </section>
 
 <section class="tab" data-tab="2">
@@ -175,6 +176,11 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 <section class="tab" data-tab="4">
 <div class="guide"><b>④ 展開</b>曲調をつないで、「次へ」で進める</div>
 <p class="lbl">おまかせ（曲調をつなぐ）</p>
+<p class="lbl">パッドの音でおまかせ</p>
+<p class="small" style="margin-top:0">パッドの音を聞き分けて（キック・スネア・ハイハット・長いフレーズ）、ヒップホップの型で1〜7の展開を作ります。押すたびに別の組み合わせになります。</p>
+<div class="row"><button id="auto" class="big amb" style="border:none">パッドの音で下書きを作る</button></div>
+<p class="small" id="autonote"></p>
+<p class="lbl">曲調をえらんでつなぐ</p>
 <div class="row chips" id="ai"></div>
 <p class="lbl" style="margin-top:20px">曲の並び</p>
 <p class="small" id="songline"></p>
@@ -305,7 +311,7 @@ function playPad(t, p, manual) {
   const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); s.connect(g); g.connect(master); s.start(t); if (!lp0) s.stop(t + dur + 0.05);
   if (manual) { const v = { s, g }; (voices[p] || (voices[p] = [])).push(v); markPlay(p); s.onended = () => { const a = voices[p]; if (!a) return; const k = a.indexOf(v); if (k >= 0) a.splice(k, 1); if (!a.length) delete voices[p]; markPlay(p); }; }
 }
-function trig(r, v, t) { const k = TR[r][0]; if (k === 'slice') playPad(t, v - 1); else DR[k](t, v); }
+function trig(r, v, t) { const k = TR[r][0]; if (k === 'slice') playPad(t, v - 1); else if (v >= 100) playPad(t, v - 100); else DR[k](t, v); }
 const stepDur = () => 60 / bpm / 4;
 function sched() {
   while (nextT < ctx.currentTime + 0.12) {
@@ -427,7 +433,7 @@ function stopRec() {
 $('micok').onclick = () => { init(); askMic(false); };
 $('mic').onclick = async () => { if (micSt) stopRec(); else await startRec(sel); };
 let trk = 0;
-const lab = (k, v) => v && k === 'slice' ? pn(v - 1) : v && k === 'bass' ? ['', 'ド', 'ミ', 'ソ', 'ラ'][v] : '';
+const lab = (k, v) => v >= 100 ? pn(v - 100) : v && k === 'slice' ? pn(v - 1) : v && k === 'bass' ? ['', 'ド', 'ミ', 'ソ', 'ラ'][v] : '';
 function miniHTML() { return TR.map(([k, name, c], r) => `<div class="mrow" data-r="${r}"><span>${name}</span><div class="mcells">${grid[r].map((v, i) => `<i data-s="${i}" style="${v ? 'background:' + c : ''}"></i>`).join('')}</div></div>`).join(''); }
 function paintSeq() {
   $('trks').innerHTML = TR.map(([k, name, c], r) => `<button data-r="${r}" style="${r === trk ? 'background:' + c + ';border-color:' + c + ';color:#121212' : ''}">${name}</button>`).join('');
@@ -475,7 +481,39 @@ function sections(g) {
     { kick: [0], slice: [[0, 1]], bass: [[0, 1]] }
   ];
 }
-let backup = null, chain = [], sameTempo = true;
+let backup = null, chain = [], sameTempo = true, autoFxBk = null, autoN = 0;
+function restoreAutoFx() { if (!autoFxBk) return; const pd = padsD[autoFxBk.p]; if (pd && pd.kind === 'buf') { pd.fx = autoFxBk.fx; pd._k = null; } autoFxBk = null; paintPads(); drawWave(); }
+function padFeat(p) { const pd = padsD[p]; if (!pd || pd.kind !== 'buf' || pd.wait) return null; const b = procSeg(pd), d = b.getChannelData(0), sr = b.sampleRate, n = Math.min(d.length, Math.floor(sr * 0.3));
+  const al = 1 - Math.exp(-2 * Math.PI * 150 / sr), ah = 1 - Math.exp(-2 * Math.PI * 4000 / sr); let l = 0, h = 0, el = 0, eh = 0, et = 0;
+  for (let i = 0; i < n; i++) { const x = d[i]; l += al * (x - l); h += ah * (x - h); const hp = x - h; el += l * l; eh += hp * hp; et += x * x; }
+  const m = Math.min(d.length, sr * 2), q = Math.floor(sr * 0.12); let e1 = 0, ea = 0; for (let i = 0; i < m; i++) { const v = d[i] * d[i]; ea += v; if (i < q) e1 += v; }
+  return { p, dur: b.duration / padRate(pd, b.duration), raw: b.duration, lo: et ? el / et : 0, hi: et ? eh / et : 0, perc: ea ? e1 / ea : 0 }; }
+const HH = ['90年代ブーンバップ', '2000年代ヒップホップ', 'ローファイ', '2010年代トラップ'];
+const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+function autoSong() { init(); stash(); if (!backup) backup = JSON.stringify({ pats, song }); restoreAutoFx();
+  const F = [], role = {}; for (let p = 0; p < NP; p++) { const pd = padsD[p]; if (!pd || pd.kind === 'empty' || pd.wait) continue; if (pd.kind === 'drum') { if (pd.k !== 'bass' && !role[pd.k]) role[pd.k] = p; continue; } const f = padFeat(p); if (f) F.push(f); }
+  const shortS = F.filter((f) => f.dur <= 1.2 && f.perc > 0.45), long = F.filter((f) => f.dur > 1.2), phr = long.length ? long : F.filter((f) => f.perc <= 0.45 && f.dur > 0.4), used = new Set();
+  const take = (arr, key, min) => { const c = arr.filter((f) => !used.has(f.p) && f[key] >= min).sort((a, b) => b[key] - a[key]); if (!c.length) return null; const f = rnd(c.slice(0, 2)); used.add(f.p); return f.p; };
+  const sk = take(shortS, 'lo', 0.35), sh = take(shortS, 'hi', 0.2), rest = shortS.filter((f) => !used.has(f.p)), ss = rest.length ? rnd(rest).p : null;
+  const snd = { kick: sk != null ? sk : role.kick, snare: ss != null ? ss : role.snare != null ? role.snare : role.clap, hat: sh != null ? sh : role.hat };
+  snd.open = role.open != null ? role.open : snd.hat; snd.clap = role.clap != null ? role.clap : snd.snare;
+  const styleName = rnd(HH), st = AI[styleName]; let bpmN = st.bpm, per = 16, ph = null, mode = '';
+  if (phr.length) { const f = rnd(phr), pd = padsD[f.p]; ph = f.p; let b0 = 240 / f.dur, steps = 16; while (b0 > 115) { b0 /= 2; steps /= 2; }
+    if (b0 >= 70) { bpmN = Math.round(b0); per = Math.max(4, steps); mode = 'そのままの長さ'; }
+    else { const bar = 240 / bpmN, fx = pd.fx || (pd.fx = FX0()); autoFxBk = { p: f.p, fx: JSON.parse(JSON.stringify(fx)) }; fx.fit = 0; const r0 = Math.min(4, Math.max(0.25, fx.sp || 1)) * rate, len = (fx.z == null ? 1 : fx.z) - (fx.a || 0), barFrac = bar * r0 / pd.len, k = Math.max(1, Math.floor(len / barFrac)), i = Math.floor(Math.random() * k);
+      const a0 = fx.a || 0; fx.a = Math.min(0.98, a0 + i * barFrac); fx.z = Math.min(1, fx.a + barFrac); pd._k = null; mode = '1小節ぶん（' + (i + 1) + '番目）を切り出し'; } }
+  const g = JSON.parse(JSON.stringify(st.g)); if (Math.random() < 0.5) g.kick = (g.kick || []).concat([rnd([3, 6, 11, 13, 15])]);
+  const phRow = ph == null ? [] : Array.from({ length: 16 / per }, (_, i) => [i * per, ph + 1]);
+  const secs = sections(g);
+  pats = secs.map((gg, i) => { const gr = pattern(gg), si = TR.findIndex((x) => x[0] === 'slice');
+    gr[si] = Array(N).fill(0); if ((gg.slice || []).length) phRow.forEach(([s0, v]) => { gr[si][s0] = v; });
+    TR.forEach(([k], r) => { if (snd[k] != null) gr[r] = gr[r].map((v) => v ? 100 + snd[k] : 0); });
+    return { name: String(i + 1), fixed: false, style: SEC[i], grid: gr, bpm: bpmN, swing: st.swing, rate: 1, tex: JSON.parse(JSON.stringify(st.tex)) }; });
+  song = pats.map((_, i) => i); queued = null; songMode = false; autoN++; loadPat(0); paintPads(); drawWave();
+  const nm = (p) => p == null ? '内蔵の音' : pn(p); const msg = autoN + '回目：' + styleName + '・BPM ' + bpmN + '。キック ' + nm(snd.kick) + '／スネア ' + nm(snd.snare) + '／ハイハット ' + nm(snd.hat) + '／フレーズ ' + (ph == null ? 'なし' : pn(ph) + '（' + mode + '）') + '。「次へ」で1〜7の展開を進めます';
+  $('autonote').textContent = msg; $('auto').textContent = 'もう一回（別の組み合わせ）'; $('seqnote').textContent = msg; paintAi(); if (!playing) togglePlay(); }
+$('auto').onclick = () => autoSong();
+$('autoGo').onclick = () => { autoSong(); showTab('4'); };
 function paintAi() {
   const st = chain.length ? chain.map((k, i) => (i + 1) + ' ' + k).join(' → ') : 'まだ空です';
   $('ai').innerHTML = `<p class="note" style="width:100%;margin:0 0 4px">曲調を押した順に並びます（最大7つ）。1つだけなら、その曲調でイントロ〜終わりの1〜7を作ります。</p>`
@@ -488,7 +526,7 @@ function paintAi() {
     if (k === '__pop') { chain.pop(); paintAi(); return; }
     if (k === '__tempo') { sameTempo = !sameTempo; paintAi(); return; }
     stash();
-    if (k === '__back') { const bk = JSON.parse(backup); pats = bk.pats; song = bk.song; backup = null; queued = null; songMode = false; loadPat(0); return; }
+    if (k === '__back') { restoreAutoFx(); const bk = JSON.parse(backup); pats = bk.pats; song = bk.song; backup = null; queued = null; songMode = false; loadPat(0); return; }
     backup = JSON.stringify({ pats, song });
     const keep = (x) => JSON.parse(JSON.stringify(x)), first = AI[chain[0]];
     const mk = (p, g, i, label) => ({ name: String(i + 1), fixed: false, style: label, grid: pattern(g), bpm: sameTempo ? first.bpm : p.bpm, swing: p.swing, rate: p.rate || 1, tex: keep(p.tex) });
