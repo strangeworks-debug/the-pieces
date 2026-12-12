@@ -39,7 +39,11 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 .pad{aspect-ratio:1;border-radius:16px;border:2px solid transparent;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:8px;font-size:11px;user-select:none;-webkit-user-select:none;transition:transform .05s}
 .pad b{font-size:17px;font-weight:900}
 .pad.s{background:#2B2418}.pad.d{background:#1B2A30}
-.pad.sel{border-color:var(--amb)}.pad.hold{transform:scale(.96)}.pad.recing{background:#7A2222!important;border-color:#FF6B6B;color:#fff}.pad.recing span{font-size:0}.pad.recing span::after{content:'録音中';font-size:12px;font-weight:700}.pad.lock{animation:blink 1s steps(2,jump-none) infinite}.pad.lock span::after{content:'■ 止める'}@keyframes blink{50%{background:#3A1212!important;border-color:#7A2222}}.locktip{position:absolute;left:50%;transform:translate(-50%,-100%);top:-6px;background:#FF6B6B;color:#fff;font-size:11px;font-weight:700;padding:4px 8px;border-radius:10px;white-space:nowrap;pointer-events:none;z-index:7}
+.pad.sel{border-color:var(--amb)}.pad.hold{transform:scale(.96)}.pad.recing{background:#7A2222!important;border-color:#FF6B6B;color:#fff}.pad.recing span{font-size:0}.pad.recing span::after{content:'録音中';font-size:12px;font-weight:700}.pad.lock{animation:blink 1s steps(2,jump-none) infinite}.pad.lock span::after{content:'■ 止める'}.pad.playing{box-shadow:inset 0 0 0 3px var(--amb),0 0 14px rgba(245,165,36,.55);animation:glow .9s ease-in-out infinite alternate}@keyframes glow{to{box-shadow:inset 0 0 0 3px var(--amb),0 0 4px rgba(245,165,36,.2)}}
+.trash{position:fixed;left:12px;right:12px;bottom:calc(64px + env(safe-area-inset-bottom));height:96px;border:2px dashed var(--amb);border-radius:18px;background:rgba(14,14,14,.94);display:flex;align-items:center;justify-content:center;gap:10px;color:var(--amb);font-weight:900;font-size:14px;z-index:8;pointer-events:none}.trash.over{background:#7A2222;border-color:#FF6B6B;color:#fff}.trash svg{width:34px;height:34px}
+.pad.ghost{position:fixed;pointer-events:none;z-index:9;opacity:.9;transform:translate(-50%,-50%) scale(.85);margin:0}
+#micnote button{min-height:32px;border-radius:16px;font-size:12px;margin-left:6px}
+@keyframes blink{50%{background:#3A1212!important;border-color:#7A2222}}.locktip{position:absolute;left:50%;transform:translate(-50%,-100%);top:-6px;background:#FF6B6B;color:#fff;font-size:11px;font-weight:700;padding:4px 8px;border-radius:10px;white-space:nowrap;pointer-events:none;z-index:7}
 #cpads .pad{-webkit-touch-callout:none;touch-action:none}.pad.e{background:#161616;color:var(--mut);border:1px dashed var(--line)}
 .fxr{display:flex;align-items:center;gap:6px;margin:6px 0;flex-wrap:wrap}.fxr>span{width:5.5em;font-size:12px;color:var(--mut);flex:none}.fxr button{min-height:36px;border-radius:18px;font-size:12px;padding:0 10px}
 .banks button{flex:1;min-height:40px}
@@ -108,7 +112,7 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 <body>
 <div class="wrap">
 <header class="top">
-<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/12-4</span></div>
+<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/12-5</span></div>
 <div class="bar">
 <button class="play" id="play" aria-label="再生・停止">▶</button>
 <div class="bpm"><label for="bpm">BPM</label><input id="bpm" type="range" min="60" max="150" value="90"><b id="bpmv">90</b></div>
@@ -286,12 +290,17 @@ const DR = {
   clap: (t) => { [0, 0.012, 0.024].forEach((d) => noise(t + d, 'bandpass', 1500, 0.5, 0.09, 1.2)); },
   bass: (t, v) => tone(t, 'triangle', BASSN[v] || 55, 0, 0.8, 0.5)
 };
-function playPad(t, p) {
+const voices = {};
+function markPlay(p) { ['cpads', 'pads'].forEach((id) => { const el = padEl(id, p); if (el) el.classList.toggle('playing', !!voices[p]); }); }
+function stopPad(p) { (voices[p] || []).forEach((v) => { try { v.onended = null; v.stop(); } catch (e) {} }); delete voices[p]; markPlay(p); }
+const isLong = (p) => { const pd = padsD[p]; if (!pd || pd.kind !== 'buf' || pd.wait) return false; const b = procSeg(pd); return b.duration / padRate(pd, b.duration) > 1; };
+function playPad(t, p, manual) {
   const pd = padsD[p]; if (!pd || pd.kind === 'empty' || pd.wait) return;
   if (pd.kind === 'drum') { DR[pd.k](t, pd.v); return; }
   const b = procSeg(pd), r = padRate(pd, b.duration), vol = (pd.fx || FX0()).vol, dur = b.duration / r;
   const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = r;
   const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); s.connect(g); g.connect(master); s.start(t); s.stop(t + dur + 0.05);
+  if (manual && dur > 1) { (voices[p] || (voices[p] = [])).push(s); markPlay(p); s.onended = () => { const a = voices[p]; if (!a) return; const k = a.indexOf(s); if (k >= 0) a.splice(k, 1); if (!a.length) delete voices[p]; markPlay(p); }; }
 }
 function trig(r, v, t) { const k = TR[r][0]; if (k === 'slice') playPad(t, v - 1); else DR[k](t, v); }
 const stepDur = () => 60 / bpm / 4;
@@ -313,18 +322,18 @@ function togglePlay() {
 function nearestStep() { const el = ctx.currentTime - (nextT - stepDur()); let s = (step - 1 + N) % N; if (el > stepDur() / 2) s = step; return s; }
 function save() { hist.push(JSON.stringify(grid)); if (hist.length > 50) hist.shift(); }
 function hitPad(p) {
-  init(); const pd = padsD[p]; if (!pd || pd.kind === 'empty') return; playPad(ctx.currentTime, p);
+  init(); const pd = padsD[p]; if (!pd || pd.kind === 'empty') return; if (voices[p]) { stopPad(p); return; } playPad(ctx.currentTime, p, true);
   let r = 5, v = p + 1; if (pd.kind === 'drum') { r = TR.findIndex((x) => x[0] === pd.k); v = pd.v; } else sel = p;
   if (recording && playing && !pats[cur].fixed) { save(); grid[r][nearestStep()] = v; }
   paintSeq(); flash('pads', p); if (pd.kind !== 'drum') paintPads();
 }
 const padEl = (id, p) => $(id).children[p - bank * 16];
 function flash(id, p) { const el = padEl(id, p); if (!el) return; el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 120); }
-function pickPad(p) { init(); sel = p; playPad(ctx.currentTime, p); paintPads(); flash('cpads', p); drawWave(); playhead(); }
+function pickPad(p) { init(); sel = p; if (voices[p]) { stopPad(p); paintPads(); drawWave(); return; } playPad(ctx.currentTime, p, true); paintPads(); flash('cpads', p); drawWave(); playhead(); }
 // ---------- UI ----------
 $('beats').innerHTML = Array(N).fill('<i></i>').join('');
 function paintNow() { [...$('beats').children].forEach((e, i) => e.classList.toggle('now', i === uiStep)); document.querySelectorAll('.st,.mcells i').forEach((e) => e.classList.toggle('now', +e.dataset.s === uiStep)); }
-function padHTML(i) { const pd = padsD[i], e = !pd || pd.kind === 'empty'; return `<button class="pad ${e ? 'e' : pd.kind === 'drum' ? 'd' : 's'}${i === sel ? ' sel' : ''}${i === recPad ? ' recing' + (recLock ? ' lock' : '') : ''}" data-p="${i}" aria-label="パッド${pn(i)}">${e ? '' : '<canvas class="pw"></canvas>'}<b>${pn(i)}</b><span>${e ? '長押しで録音' : pd.name}</span></button>`; }
+function padHTML(i) { const pd = padsD[i], e = !pd || pd.kind === 'empty'; return `<button class="pad ${e ? 'e' : pd.kind === 'drum' ? 'd' : 's'}${i === sel ? ' sel' : ''}${i === recPad ? ' recing' + (recLock ? ' lock' : '') : ''}${voices[i] ? ' playing' : ''}" data-p="${i}" aria-label="パッド${pn(i)}">${e ? '' : '<canvas class="pw"></canvas>'}<b>${pn(i)}</b><span>${e ? '長押しで録音' : pd.name}</span></button>`; }
 function paintPads() { const h = Array.from({ length: 16 }, (_, i) => padHTML(bank * 16 + i)).join(''); $('pads').innerHTML = h; $('cpads').innerHTML = h;
   const bh = [0, 1, 2, 3].map((k) => { const c = padsD.slice(k * 16, k * 16 + 16).filter((d) => d && d.kind !== 'empty').length; return `<button class="${k === bank ? 'on' : ''}" data-b="${k}">${'ABCD'[k]}ページ${c ? '<small style="opacity:.7">（' + c + '）</small>' : ''}</button>`; }).join('');
   $('banks').innerHTML = bh; $('banks2').innerHTML = bh; drawPadWaves(); paintFx(); }
@@ -344,15 +353,28 @@ $('cpads').addEventListener('pointerdown', (e) => { const b = e.target.closest('
   const ready = micReady(); if (ready) beginCap(p);
   clearTimeout(holdT); holdT = setTimeout(() => { if (holdP !== p) return;
     if (!ready) { holdP = -1; askMic(true); return; }
-    holdRec = true; $('mic').textContent = '■ 止める（録音中）'; $('mic').classList.add('on'); $('micnote').textContent = pn(p) + 'に録音中…指を離すと止まります。上へスライドで録り続ける、左へスライドで取り消し'; recPad = p; const el2 = padEl('cpads', p); if (el2) { el2.classList.add('recing'); const t = document.createElement('div'); t.className = 'locktip'; t.id = 'locktip'; t.textContent = '↑ 上で録り続ける　← 左で取り消し'; const r = el2.getBoundingClientRect(); t.style.position = 'fixed'; t.style.left = (r.left + r.width / 2) + 'px'; t.style.top = (r.top - 6) + 'px'; document.body.appendChild(t); const hw = t.offsetWidth / 2; t.style.left = Math.min(innerWidth - hw - 8, Math.max(hw + 8, r.left + r.width / 2)) + 'px'; } }, 350); });
+    holdRec = true; $('mic').textContent = '■ 止める（録音中）'; $('mic').classList.add('on'); $('micnote').textContent = pn(p) + 'に録音中…指を離すと止まります。上へスライドで録り続ける、左へスライドで取り消し'; recPad = p; const el2 = padEl('cpads', p); if (el2) { el2.classList.add('recing'); const t = document.createElement('div'); t.className = 'locktip'; t.id = 'locktip'; const pf = padsD[p] && padsD[p].kind !== 'empty' && !padsD[p].wait; t.textContent = '↑ 録り続ける　← 取り消し' + (pf ? '　↓ 消す' : ''); const r = el2.getBoundingClientRect(); t.style.position = 'fixed'; t.style.left = (r.left + r.width / 2) + 'px'; t.style.top = (r.top - 6) + 'px'; document.body.appendChild(t); const hw = t.offsetWidth / 2; t.style.left = Math.min(innerWidth - hw - 8, Math.max(hw + 8, r.left + r.width / 2)) + 'px'; } }, 350); });
 const dropTip = () => { const t = $('locktip'); if (t) t.remove(); };
-document.addEventListener('pointermove', (e) => { if (holdP < 0 || !holdRec || recLock) return;
+let dragDel = null, lastDel = null;
+const TRASH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+function endDrag(drop) { if (!dragDel) return; const { p, ghost, bin } = dragDel; dragDel = null; ghost.remove(); bin.remove();
+  if (drop) { stopPad(p); lastDel = { p, pd: padsD[p] }; padsD[p] = { kind: 'empty' }; paintPads(); drawWave(); $('micnote').innerHTML = pn(p) + 'の音を消しました<button id="undel">元に戻す</button>'; $('undel').onclick = () => { if (!lastDel) return; padsD[lastDel.p] = lastDel.pd; sel = lastDel.p; lastDel = null; paintPads(); drawWave(); $('micnote').textContent = pn(sel) + 'の音を戻しました'; }; }
+  else $('micnote').textContent = '消すのをやめました。' + pn(p) + 'の音はそのままです'; }
+document.addEventListener('pointermove', (e) => {
+  if (dragDel) { dragDel.ghost.style.left = e.clientX + 'px'; dragDel.ghost.style.top = e.clientY + 'px'; const r = dragDel.bin.getBoundingClientRect(), over = e.clientY >= r.top - 10 && e.clientX >= r.left && e.clientX <= r.right; dragDel.bin.classList.toggle('over', over); dragDel.over = over; return; }
+  if (holdP < 0 || !holdRec || recLock) return;
+  const dyDown = e.clientY - holdY, filled = padsD[holdP] && padsD[holdP].kind !== 'empty' && !padsD[holdP].wait;
+  if (filled && dyDown > 50 && dyDown > Math.abs(e.clientX - holdX)) { const p = holdP; holdRec = false; holdP = -1; clearTimeout(holdT); dropCap(); recPad = -1; dropTip(); $('mic').textContent = '● 録音する'; $('mic').classList.remove('on'); paintPads();
+    const src = padEl('cpads', p), ghost = src ? src.cloneNode(true) : document.createElement('div'); ghost.classList.add('ghost'); ghost.classList.remove('sel', 'hold', 'recing', 'playing'); if (src) { const r = src.getBoundingClientRect(); ghost.style.width = r.width + 'px'; ghost.style.height = r.height + 'px'; }
+    ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; document.body.appendChild(ghost); if (src) { const c0 = src.querySelector('canvas.pw'), c1 = ghost.querySelector('canvas.pw'); if (c0 && c1) { c1.width = c0.width; c1.height = c0.height; c1.getContext('2d').drawImage(c0, 0, 0); } }
+    const bin = document.createElement('div'); bin.className = 'trash'; bin.innerHTML = TRASH_SVG + 'ここまで動かして離すと消えます'; document.body.appendChild(bin); dragDel = { p, ghost, bin, over: false };
+    $('micnote').textContent = pn(p) + 'の録音は取り消しました。下のゴミ箱まで動かして離すと、' + pn(p) + 'の音が消えます'; return; }
   if (holdX - e.clientX > 50 && holdX - e.clientX > holdY - e.clientY) { const p = holdP; holdRec = false; holdP = -1; clearTimeout(holdT); dropCap(); recPad = -1; dropTip(); $('mic').textContent = '● 録音する'; $('mic').classList.remove('on');
     $('micnote').textContent = '取り消しました。' + pn(p) + 'の音はそのままです'; paintPads(); return; }
   if (holdY - e.clientY > 50) { recLock = true; holdRec = false; holdP = -1; dropTip(); if (navigator.vibrate) navigator.vibrate(20);
   $('micnote').textContent = pn(recPad) + 'に録り続けています。赤く点滅している' + pn(recPad) + 'をタップすると止まります'; const el = padEl('cpads', recPad); if (el) { el.classList.remove('hold'); el.classList.add('lock'); } } });
-document.addEventListener('pointerup', () => { dropTip(); if (holdP < 0) return; const p = holdP; holdP = -1; clearTimeout(holdT); if (holdRec) { holdRec = false; stopRec(); } else { dropCap(); pickPad(p); } });
-document.addEventListener('pointercancel', () => { dropTip(); if (holdP < 0) return; holdP = -1; clearTimeout(holdT); if (holdRec) { holdRec = false; stopRec(); } else dropCap(); });
+document.addEventListener('pointerup', () => { if (dragDel) { endDrag(dragDel.over); return; } dropTip(); if (holdP < 0) return; const p = holdP; holdP = -1; clearTimeout(holdT); if (holdRec) { holdRec = false; stopRec(); } else { dropCap(); pickPad(p); } });
+document.addEventListener('pointercancel', () => { if (dragDel) { endDrag(false); return; } dropTip(); if (holdP < 0) return; holdP = -1; clearTimeout(holdT); if (holdRec) { holdRec = false; stopRec(); } else dropCap(); });
 $('cpads').addEventListener('contextmenu', (e) => e.preventDefault());
 $('cpads').addEventListener('keydown', (e) => { const b = e.target.closest('.pad'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pickPad(+b.dataset.p); } });
 function paintKit() { $('kit').innerHTML = KIT.map(([k, v, n], i) => `<button data-i="${i}">${n}</button>`).join(''); $('kit').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; init(); const [k, v, n] = KIT[+b.dataset.i]; padsD[sel] = { kind: 'drum', k, v, name: n }; pickPad(sel); }; }
@@ -526,7 +548,7 @@ $('wfig').addEventListener('pointermove', (e) => { if (!wdrag) return; const pd 
   if (wdrag === 'a') fx.a = Math.min(f, (fx.z == null ? 1 : fx.z) - gap); else fx.z = Math.max(f, (fx.a || 0) + gap); pd._k = null; drawWave(); });
 const wend = () => { if (!wdrag) return; wdrag = null; paintPads(); playPad(ctx.currentTime, sel); playhead(); };
 $('wfig').addEventListener('pointerup', wend); $('wfig').addEventListener('pointercancel', wend);
-$('wplay').onclick = () => { init(); const pd = padsD[sel]; if (!pd || pd.kind === 'empty' || pd.wait) return; playPad(ctx.currentTime, sel); flash('cpads', sel); playhead(); };
+$('wplay').onclick = () => { init(); const pd = padsD[sel]; if (!pd || pd.kind === 'empty' || pd.wait) return; if (voices[sel]) { stopPad(sel); return; } playPad(ctx.currentTime, sel, true); flash('cpads', sel); playhead(); };
 $('wreset').onclick = () => { const pd = padsD[sel]; if (!pd || pd.kind !== 'buf') return; const fx = pd.fx || (pd.fx = FX0()); fx.a = 0; fx.z = 1; pd._k = null; paintPads(); drawWave(); };
 new ResizeObserver(drawWave).observe($('wave'));
 const load = async (e) => { const f = e.target.files[0]; if (!f) return; init(); $('fname').textContent = '読み込み中…'; try { const ab = await f.arrayBuffer(); const b = await new Promise((ok, ng) => ctx.decodeAudioData(ab, ok, ng)); setSource(b, f.name); padsD[sel] = { kind: 'buf', src, off: 0, len: b.duration, name: f.name.slice(0, 8), fx: FX0() }; $('fname').textContent = '「' + f.name + '」を' + pn(sel) + 'に入れました。切って並べることもできます'; paintPads(); drawWave(); } catch (err) { $('fname').textContent = 'この形式は読めませんでした。mp3・wav・m4a を試してください'; } };
