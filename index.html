@@ -108,7 +108,7 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 <body>
 <div class="wrap">
 <header class="top">
-<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/12-3</span></div>
+<div class="brand"><b>the pieces.</b><span>ひとフレーズを、叩いて、重ねる ・ 版12/12-4</span></div>
 <div class="bar">
 <button class="play" id="play" aria-label="再生・停止">▶</button>
 <div class="bpm"><label for="bpm">BPM</label><input id="bpm" type="range" min="60" max="150" value="90"><b id="bpmv">90</b></div>
@@ -136,6 +136,8 @@ h1{font-size:22px;font-weight:900;margin:4px 0 0;line-height:1.1}
 <div class="row chips" id="chop"></div>
 <p class="lbl">ほかの入れ方</p>
 <div class="row"><button id="mic" class="big red" style="background:transparent">● 録音（押して開始・停止）</button><label for="file" class="big amb">ファイルから入れる</label><input id="file" type="file" accept="audio/*,video/*" class="hid"></div>
+<div class="row" style="margin-top:8px"><label for="kfile" class="big" style="border:1px solid var(--line)">Koalaの曲（.koala）を読み込む</label><input id="kfile" type="file" class="hid"></div>
+<p class="small" id="knote">Koalaの曲ファイルの音を、Koalaと同じパッドの位置に並べます（今のパッドは入れ替わります）。音の書き出しzip（1.wav, 2.wav…）なら、選んでいるパッドから順に並べます。</p>
 <p class="lbl">ドラム・ベースを入れる</p>
 <div class="row chips" id="kit"></div>
 <div class="row chips" style="margin-top:10px"><button id="emptyPad">このパッドを空にする</button><button id="wholePad" hidden>切らずに入れる</button></div>
@@ -528,7 +530,37 @@ $('wplay').onclick = () => { init(); const pd = padsD[sel]; if (!pd || pd.kind =
 $('wreset').onclick = () => { const pd = padsD[sel]; if (!pd || pd.kind !== 'buf') return; const fx = pd.fx || (pd.fx = FX0()); fx.a = 0; fx.z = 1; pd._k = null; paintPads(); drawWave(); };
 new ResizeObserver(drawWave).observe($('wave'));
 const load = async (e) => { const f = e.target.files[0]; if (!f) return; init(); $('fname').textContent = '読み込み中…'; try { const ab = await f.arrayBuffer(); const b = await new Promise((ok, ng) => ctx.decodeAudioData(ab, ok, ng)); setSource(b, f.name); padsD[sel] = { kind: 'buf', src, off: 0, len: b.duration, name: f.name.slice(0, 8), fx: FX0() }; $('fname').textContent = '「' + f.name + '」を' + pn(sel) + 'に入れました。切って並べることもできます'; paintPads(); drawWave(); } catch (err) { $('fname').textContent = 'この形式は読めませんでした。mp3・wav・m4a を試してください'; } };
-$('file').addEventListener('change', load); 
+$('file').addEventListener('change', load);
+// ---------- Koala(.koala) / zip ----------
+async function zipIndex(f) {
+  const tl = Math.min(f.size, 65557), tail = new DataView(await f.slice(f.size - tl).arrayBuffer()); let e = -1;
+  for (let i = tl - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { e = i; break; } if (e < 0) throw new Error('zipではありません');
+  const cnt = tail.getUint16(e + 10, true), csz = tail.getUint32(e + 12, true), cof = tail.getUint32(e + 16, true), cd = new DataView(await f.slice(cof, cof + csz).arrayBuffer()), out = {}; let o = 0;
+  for (let k = 0; k < cnt && cd.getUint32(o, true) === 0x02014b50; k++) { const m = cd.getUint16(o + 10, true), cs = cd.getUint32(o + 20, true), nl = cd.getUint16(o + 28, true), xl = cd.getUint16(o + 30, true), cl = cd.getUint16(o + 32, true), lo = cd.getUint32(o + 42, true);
+    const name = new TextDecoder().decode(new Uint8Array(cd.buffer, cd.byteOffset + o + 46, nl)); out[name] = { m, cs, lo }; o += 46 + nl + xl + cl; }
+  return out; }
+async function zipRead(f, ent) { const h = new DataView(await f.slice(ent.lo, ent.lo + 30).arrayBuffer()), st = ent.lo + 30 + h.getUint16(26, true) + h.getUint16(28, true), raw = f.slice(st, st + ent.cs);
+  if (ent.m === 0) return raw.arrayBuffer(); if (ent.m === 8 && window.DecompressionStream) return new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); throw new Error('この圧縮形式は読めません'); }
+const decode = (ab) => new Promise((ok, ng) => ctx.decodeAudioData(ab, ok, ng));
+async function loadKoala(e) {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; init(); const note = (t) => { $('knote').textContent = t; $('fname').textContent = t; };
+  try { note('「' + f.name + '」を開いています…'); const z = await zipIndex(f), sj = z['sampler/sampler.json'];
+    if (sj) { const S = JSON.parse(new TextDecoder().decode(await zipRead(f, sj))), pads = (S.pads || []).filter((q) => q.type === 'sample' && +q.pad < NP), cache = {}; let ok = 0, ng = 0;
+      for (let i = 0; i < NP; i++) padsD[i] = { kind: 'empty' };
+      for (const q of pads) { const ent = z['sampler/' + q.sampleId + '.wav']; if (!ent) { ng++; continue; }
+        note('音を読み込み中… ' + (ok + ng + 1) + ' / ' + pads.length);
+        try { const b = cache[q.sampleId] || (cache[q.sampleId] = await decode(await zipRead(f, ent))), sr = b.sampleRate, a = Math.max(0, Math.min(b.length - 1, +q.start || 0)), zEnd = Math.max(a + 1, Math.min(b.length, (+q.end || b.length) + 1));
+          const fx = FX0(); fx.rev = q.reverse === 'true' || q.reverse === true ? 1 : 0; fx.vol = Math.max(0, +q.vol || 1); fx.sp = Math.min(2, Math.max(0.5, Math.pow(2, (+q.pitch || 0) / 12)));
+          padsD[+q.pad] = { kind: 'buf', src: { buf: b, name: f.name }, off: a / sr, len: (zEnd - a) / sr, name: q.label || 'コアラ', fx }; ok++; } catch (err) { ng++; } }
+      let bpmMsg = ''; if (z['sequence.json']) { try { const Q = JSON.parse(new TextDecoder().decode(await zipRead(f, z['sequence.json']))); if (Q.bpm) { bpm = Math.round(Math.min(150, Math.max(60, Q.bpm))); $('bpm').value = bpm; $('bpmv').textContent = bpm; bpmMsg = '、BPM ' + Math.round(Q.bpm); } } catch (err) {} }
+      const first = padsD.findIndex((d) => d.kind === 'buf'); sel = first < 0 ? 0 : first; bank = sel >> 4; paintPads(); drawWave();
+      note('「' + f.name + '」から ' + ok + ' 個の音をKoalaと同じ位置に並べました' + bpmMsg + (ng ? '（' + ng + ' 個は読めませんでした）' : '') + '。パッドを押すと鳴ります');
+    } else { const wavs = Object.keys(z).filter((n) => /\.(wav|aif|aiff|mp3|m4a|caf)$/i.test(n) && !/(^|\/)\._/.test(n)).sort((x, y) => x.localeCompare(y, undefined, { numeric: true })); if (!wavs.length) throw new Error('音が入っていません');
+      let p = sel, ok = 0; for (const n of wavs) { if (p >= NP) break; note('音を読み込み中… ' + (ok + 1) + ' / ' + wavs.length); try { const b = await decode(await zipRead(f, z[n])), nm = n.split('/').pop().replace(/\.[^.]+$/, ''); padsD[p] = { kind: 'buf', src: { buf: b, name: nm }, off: 0, len: b.duration, name: nm.slice(0, 8), fx: FX0() }; p++; ok++; } catch (err) {} }
+      paintPads(); drawWave(); note('「' + f.name + '」から ' + ok + ' 個の音を ' + pn(sel) + ' から順に並べました'); }
+  } catch (err) { note('読み込めませんでした（' + err.message + '）。Koalaの曲ファイル（.koala）か、音の入ったzipを選んでください'); } }
+$('kfile').addEventListener('change', loadKoala);
+
 $('play').onclick = togglePlay;
 $('rec').onclick = () => { recording = !recording; $('rec').classList.toggle('on', recording); if (recording && !playing) togglePlay(); };
 $('bpm').oninput = (e) => { bpm = +e.target.value; $('bpmv').textContent = bpm; };
